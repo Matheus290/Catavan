@@ -9117,7 +9117,7 @@ index d23c5c5..70076ea 100644
 +install(FILES kdenlive.1 DESTINATION ${KDE_INSTALL_MANDIR}/man1 RENAME catavan.1)
 +install(FILES kdenlive_render.1 DESTINATION ${KDE_INSTALL_MANDIR}/man1 RENAME catavan_render.1)
 diff --git a/kdenlive-26.08.2/data/org.kde.kdenlive.appdata.xml b/kdenlive-26.08.2/data/org.kde.kdenlive.appdata.xml
-index c3a23d9..3d1ce69 100644
+index c3a23d9..46e7d68 100644
 --- a/kdenlive-26.08.2/data/org.kde.kdenlive.appdata.xml
 +++ b/kdenlive-26.08.2/data/org.kde.kdenlive.appdata.xml
 @@ -1,1121 +1,51 @@
@@ -9792,7 +9792,7 @@ index c3a23d9..3d1ce69 100644
 +        <p>Free track layout: audio and video tracks in any order, and a video dropped on the timeline puts its audio
 +          streams on the tracks below it, creating the missing ones, with a preview while dragging. Waveforms now
 +          match what is heard for recordings whose video starts after their audio, and stay stable while trimming.
-+          Cutting inside a crossfade no longer breaks the track.</p>
++          Cutting inside a crossfade no longer breaks the track. Auto Ripple keeps grouped clips in sync.</p>
        </description>
      </release>
 -    <release version="26.04.3" date="2026-07-02"/>
@@ -28003,7 +28003,7 @@ index e4149e2..2b32e06 100644
  "yourself."
  msgstr ""
 diff --git a/kdenlive-26.08.2/po/pt_BR/kdenlive.po b/kdenlive-26.08.2/po/pt_BR/kdenlive.po
-index 09233c6..b01c3ea 100644
+index 09233c6..1117b76 100644
 --- a/kdenlive-26.08.2/po/pt_BR/kdenlive.po
 +++ b/kdenlive-26.08.2/po/pt_BR/kdenlive.po
 @@ -21660,10 +21660,10 @@ msgstr "Não foi possível gravar no arquivo %1"
@@ -28412,7 +28412,7 @@ index 09233c6..b01c3ea 100644
  "Apenas para usuários avançados, pois você terá que configurar tudo "
  "corretamente por conta própria."
  
-@@ -47932,3 +47932,576 @@ msgstr "%1h"
+@@ -47932,3 +47932,606 @@ msgstr "%1h"
  #~ msgctxt "@action:button"
  #~ msgid "Confirm"
  #~ msgstr "Confirmar"
@@ -28446,6 +28446,36 @@ index 09233c6..b01c3ea 100644
 +msgctxt "@option Catavan auto ripple mode"
 +msgid "Clips and Markers"
 +msgstr "Clipes e marcadores"
++
++#. Catavan
++#: src/mainwindow.cpp
++msgctxt "@option Catavan auto ripple mode"
++msgid "Keep Sync"
++msgstr "Manter sincronia"
++
++#. Catavan
++#: src/mainwindow.cpp
++msgctxt "@option Catavan auto ripple mode"
++msgid "Each Track Alone"
++msgstr "Somente a trilha"
++
++#. Catavan
++#: src/mainwindow.cpp
++msgctxt "@info:tooltip Catavan"
++msgid "Clips grouped with the pulled clips move along, as far as the free space allows"
++msgstr "Os clipes agrupados com os clipes puxados vão junto, até onde houver espaço livre"
++
++#. Catavan
++#: src/mainwindow.cpp
++msgctxt "@info:tooltip Catavan"
++msgid "Each track is pulled back as far as its own free space allows, even if grouped clips lose sync"
++msgstr "Cada trilha é puxada até onde o seu próprio espaço livre permite, mesmo que clipes agrupados percam a sincronia"
++
++#. Catavan
++#: src/timeline2/view/timelinecontroller.cpp
++msgctxt "@info:status Catavan"
++msgid "Ripple limited to keep the grouped clips in sync"
++msgstr "Ripple limitado para manter a sincronia dos clipes agrupados"
 +
 +#. Catavan
 +#: src/mainwindow.cpp
@@ -34772,7 +34802,7 @@ index 9cfce0e..b001ff9 100644
              return;
          }
 diff --git a/kdenlive-26.08.2/src/kdenlivesettings.kcfg b/kdenlive-26.08.2/src/kdenlivesettings.kcfg
-index f7e0025..b4b4f74 100644
+index f7e0025..27ec92c 100644
 --- a/kdenlive-26.08.2/src/kdenlivesettings.kcfg
 +++ b/kdenlive-26.08.2/src/kdenlivesettings.kcfg
 @@ -326,7 +326,8 @@
@@ -34785,7 +34815,7 @@ index f7e0025..b4b4f74 100644
      </entry>
  
      <entry name="renderInterp" type="String">
-@@ -427,6 +428,161 @@
+@@ -427,6 +428,166 @@
        <default>true</default>
      </entry>
  
@@ -34826,6 +34856,11 @@ index f7e0025..b4b4f74 100644
 +
 +    <entry name="autoRippleMarkers" type="Bool">
 +      <label>Auto Ripple also moves the timeline markers.</label>
++      <default>true</default>
++    </entry>
++
++    <entry name="autoRippleSync" type="Bool">
++      <label>Auto Ripple keeps grouped clips in sync: when pulling back, the tracks holding clips of the same group move together, as far as the free space of all of them allows (otherwise each track moves alone).</label>
 +      <default>true</default>
 +    </entry>
 +
@@ -34947,7 +34982,7 @@ index f7e0025..b4b4f74 100644
      <entry name="normalizechannels" type="Bool">
        <label>Normalize audio channels in thumbnails.</label>
        <default>true</default>
-@@ -451,7 +607,8 @@
+@@ -451,7 +612,8 @@
  
      <entry name="pauseonseek" type="Bool">
        <label>Pause playback when seeking.</label>
@@ -34957,7 +34992,7 @@ index f7e0025..b4b4f74 100644
      </entry>
  
      <entry name="rewindOnStop" type="Bool">
-@@ -672,7 +829,7 @@
+@@ -672,7 +834,7 @@
      </entry>
  
      <entry name="kdenliverendererpath" type="Path">
@@ -34966,7 +35001,7 @@ index f7e0025..b4b4f74 100644
        <default></default>
      </entry>
  
-@@ -723,13 +880,14 @@
+@@ -723,13 +885,14 @@
      </entry>
  
      <entry name="maxcachesize" type="Int">
@@ -34983,7 +35018,7 @@ index f7e0025..b4b4f74 100644
      </entry>
  
      <entry name="usePowerManagement" type="Bool">
-@@ -738,7 +896,7 @@
+@@ -738,7 +901,7 @@
      </entry>
  
      <entry name="lastCacheCheck" type="DateTime">
@@ -34992,7 +35027,7 @@ index f7e0025..b4b4f74 100644
        <default></default>
      </entry>
  
-@@ -1109,7 +1267,8 @@
+@@ -1109,7 +1272,8 @@
  
      <entry name="timelinemousezoomonplayhead" type="Bool">
        <label>Mouse zoom on timeline based on playhead position, not mouse position.</label>
@@ -35002,7 +35037,7 @@ index f7e0025..b4b4f74 100644
      </entry>
  
      <entry name="transitionfollowcursor" type="Bool">
-@@ -1480,15 +1639,15 @@
+@@ -1480,15 +1644,15 @@
        <default>true</default>
      </entry>
      <entry name="lastSeenVersionMajor" type="Int">
@@ -35205,7 +35240,7 @@ index 83df480..c8cd7bc 100644
      parser.addOption(presetOption);
  
 diff --git a/kdenlive-26.08.2/src/mainwindow.cpp b/kdenlive-26.08.2/src/mainwindow.cpp
-index 343a5b8..fd1f4e6 100644
+index 343a5b8..31016fa 100644
 --- a/kdenlive-26.08.2/src/mainwindow.cpp
 +++ b/kdenlive-26.08.2/src/mainwindow.cpp
 @@ -54,6 +54,7 @@ SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
@@ -35343,7 +35378,7 @@ index 343a5b8..fd1f4e6 100644
      m_messageLabel = new StatusBarMessageLabel(this);
      m_messageLabel->setSizePolicy(QSizePolicy::MinimumExpanding, QSizePolicy::MinimumExpanding);
      connect(this, &MainWindow::displayMessage, m_messageLabel, &StatusBarMessageLabel::setMessage);
-@@ -1631,9 +1715,48 @@ void MainWindow::setupActions()
+@@ -1631,9 +1715,62 @@ void MainWindow::setupActions()
      addAction(QStringLiteral("insert_mode"), m_insertEditTool);
  
      KActionCategory *toolsActionCategory = new KActionCategory(i18n("Tools"), actionCollection());
@@ -35379,6 +35414,20 @@ index 343a5b8..fd1f4e6 100644
 +    }
 +    (KdenliveSettings::autoRippleMarkers() ? rippleMarkers : rippleClips)->setChecked(true);
 +    connect(rippleMarkers, &QAction::toggled, this, [](bool checked) { KdenliveSettings::setAutoRippleMarkers(checked); });
++    // Catavan: pulling back keeps the grouped clips in sync, or each track moves alone
++    rippleModeMenu->addSeparator();
++    auto *rippleSyncModes = new QActionGroup(this);
++    QAction *rippleSync = rippleModeMenu->addAction(i18nc("@option Catavan auto ripple mode", "Keep Sync"));
++    rippleSync->setToolTip(i18nc("@info:tooltip Catavan", "Clips grouped with the pulled clips move along, as far as the free space allows"));
++    QAction *rippleTrackOnly = rippleModeMenu->addAction(i18nc("@option Catavan auto ripple mode", "Each Track Alone"));
++    rippleTrackOnly->setToolTip(i18nc("@info:tooltip Catavan", "Each track is pulled back as far as its own free space allows, even if grouped clips lose sync"));
++    rippleModeMenu->setToolTipsVisible(true);
++    for (QAction *a : {rippleSync, rippleTrackOnly}) {
++        a->setCheckable(true);
++        rippleSyncModes->addAction(a);
++    }
++    (KdenliveSettings::autoRippleSync() ? rippleSync : rippleTrackOnly)->setChecked(true);
++    connect(rippleSync, &QAction::toggled, this, [](bool checked) { KdenliveSettings::setAutoRippleSync(checked); });
 +    auto *autoRippleButton = new QToolButton(this);
 +    autoRippleButton->setDefaultAction(autoRipple);
 +    autoRippleButton->setPopupMode(QToolButton::MenuButtonPopup);
@@ -35395,7 +35444,7 @@ index 343a5b8..fd1f4e6 100644
      addAction(QStringLiteral("ripple_tool"), m_buttonRippleTool, {}, toolsActionCategory);
      // addAction(QStringLiteral("roll_tool"), m_buttonRollTool, QKeySequence(), toolsActionCategory);
      addAction(QStringLiteral("slip_tool"), m_buttonSlipTool, {}, toolsActionCategory);
-@@ -2038,6 +2161,10 @@ void MainWindow::setupActions()
+@@ -2038,6 +2175,10 @@ void MainWindow::setupActions()
      addAction(QStringLiteral("cut_timeline_all_clips"), i18n("Cut All Clips"), this, SLOT(slotCutTimelineAllClips()),
                QIcon::fromTheme(QStringLiteral("edit-cut")), Qt::CTRL | Qt::SHIFT | Qt::Key_R);
  
@@ -35406,7 +35455,7 @@ index 343a5b8..fd1f4e6 100644
      addAction(QStringLiteral("delete_timeline_clip"), i18n("Delete Selected Item"), this, SLOT(slotDeleteItem()),
                QIcon::fromTheme(QStringLiteral("edit-delete")), Qt::Key_Delete);
  
-@@ -2066,12 +2193,20 @@ void MainWindow::setupActions()
+@@ -2066,12 +2207,20 @@ void MainWindow::setupActions()
                                     QIcon::fromTheme(QStringLiteral("object-group")), Qt::CTRL | Qt::Key_G, clipActionCategory);
      // "G" as data means this action should only be available for multiple items selection
      groupClip->setData('G');
@@ -35427,7 +35476,7 @@ index 343a5b8..fd1f4e6 100644
      ungroupClip->setEnabled(false);
  
      QAction *sentToSequence = addAction(QStringLiteral("send_sequence"), i18n("Create Sequence from Selection"), this, SLOT(slotCreateSequenceFromSelection()),
-@@ -2180,8 +2315,9 @@ void MainWindow::setupActions()
+@@ -2180,8 +2329,9 @@ void MainWindow::setupActions()
      disablePreview->setCheckable(true);
      addAction(QStringLiteral("disable_preview"), disablePreview);
  
@@ -35438,7 +35487,7 @@ index 343a5b8..fd1f4e6 100644
      addAction(QStringLiteral("delete_sequence_marker"), i18n("Delete Timeline Marker"), this, SLOT(slotDeleteGuide()),
                QIcon::fromTheme(QStringLiteral("bookmark-remove")));
      addAction(QStringLiteral("delete_all_sequence_markers"), i18n("Delete All Timeline Markers"), this, SLOT(slotDeleteAllSequenceMarkers()),
-@@ -2837,7 +2973,7 @@ void MainWindow::slotEditKeys()
+@@ -2837,7 +2987,7 @@ void MainWindow::slotEditKeys()
      KShortcutsDialog *dialog = new KShortcutsDialog(KShortcutsEditor::AllActions, KShortcutsEditor::LetterShortcutsAllowed, this);
  
      KNSWidgets::Action *downloadKeybordSchemes =
@@ -35447,7 +35496,7 @@ index 343a5b8..fd1f4e6 100644
      connect(downloadKeybordSchemes, &KNSWidgets::Action::dialogFinished, this, [&, dialog](const QList<KNSCore::Entry> &changedEntries) {
          if (changedEntries.count() > 0) {
              for (auto &entry : changedEntries) {
-@@ -2954,7 +3090,7 @@ void MainWindow::slotRestart(bool clean)
+@@ -2954,7 +3104,7 @@ void MainWindow::slotRestart(bool clean)
  {
      if (clean) {
          if (KMessageBox::warningContinueCancel(this,
@@ -35456,7 +35505,7 @@ index 343a5b8..fd1f4e6 100644
                                                 i18nc("@title:window", "Reset Configuration")) != KMessageBox::Continue) {
              return;
          }
-@@ -2989,6 +3125,20 @@ void MainWindow::updateConfiguration()
+@@ -2989,6 +3139,20 @@ void MainWindow::updateConfiguration()
      m_buttonVideoThumbs->setChecked(KdenliveSettings::videothumbnails());
      m_buttonShowMarkers->setChecked(KdenliveSettings::showmarkers());
  
@@ -35477,7 +35526,7 @@ index 343a5b8..fd1f4e6 100644
      // Update list of transcoding profiles
      buildDynamicActions();
      loadClipActions();
-@@ -3417,6 +3567,11 @@ void MainWindow::slotReplaceTimelineClip()
+@@ -3417,6 +3581,11 @@ void MainWindow::slotReplaceTimelineClip()
      getCurrentTimeline()->controller()->replaceClip();
  }
  
@@ -35489,7 +35538,7 @@ index 343a5b8..fd1f4e6 100644
  void MainWindow::slotCutTimelineAllClips()
  {
      getCurrentTimeline()->controller()->cutAllClipsUnderCursor();
-@@ -5286,8 +5441,37 @@ void MainWindow::slotCopyDebugInfo()
+@@ -5286,8 +5455,37 @@ void MainWindow::slotCopyDebugInfo()
      clipboard->setText(debuginfo);
  }
  
@@ -35527,7 +35576,7 @@ index 343a5b8..fd1f4e6 100644
      switch (event->type()) {
      case QEvent::ShortcutOverride:
          if (static_cast<QKeyEvent *>(event)->key() == Qt::Key_Escape) {
-@@ -5548,8 +5732,8 @@ void MainWindow::checkMaxCacheSize()
+@@ -5548,8 +5746,8 @@ void MainWindow::checkMaxCacheSize()
          return;
      }
      if (KdenliveSettings::checkForUpdate()) {
@@ -36460,7 +36509,7 @@ index 6429d60..e91ccb8 100644
      bool useTimeRemapProducer(bool enable, Fun &undo, Fun &redo);
      /** @brief Lambda that merely changes the speed (in and out are untouched) */
 diff --git a/kdenlive-26.08.2/src/timeline2/model/timelinefunctions.cpp b/kdenlive-26.08.2/src/timeline2/model/timelinefunctions.cpp
-index 1974f2e..6c14ed7 100644
+index 1974f2e..188b820 100644
 --- a/kdenlive-26.08.2/src/timeline2/model/timelinefunctions.cpp
 +++ b/kdenlive-26.08.2/src/timeline2/model/timelinefunctions.cpp
 @@ -35,6 +35,9 @@ SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
@@ -36650,7 +36699,7 @@ index 1974f2e..6c14ed7 100644
          if (clips.size() > 1) {
              final = timeline->requestGroupMove(itemId, mainGroup, 0, endPosition - startPosition, true, true, undo, redo);
              for (auto i : clips) {
-@@ -1070,6 +1162,470 @@ bool TimelineFunctions::requestInsertSpace(const std::shared_ptr<TimelineItemMod
+@@ -1070,6 +1162,548 @@ bool TimelineFunctions::requestInsertSpace(const std::shared_ptr<TimelineItemMod
      return result;
  }
  
@@ -36723,7 +36772,7 @@ index 1974f2e..6c14ed7 100644
 +}
 +
 +bool TimelineFunctions::rippleMoveItems(const std::shared_ptr<TimelineItemModel> &timeline, const std::unordered_set<int> &items, int delta, int floor,
-+                                        Fun &undo, Fun &redo)
++                                        Fun &undo, Fun &redo, const std::unordered_set<int> &syncIgnore, bool *syncLimited)
 +{
 +    if (delta == 0 || items.empty()) {
 +        return true;
@@ -36745,6 +36794,8 @@ index 1974f2e..6c14ed7 100644
 +        }
 +        perTrack[tid].push_back({timeline->getItemPosition(id), id});
 +    }
++    // Shift of each track: moving back, limited by the free space before its first moved item and by the floor
++    std::unordered_map<int, int> shifts;
 +    for (auto &entry : perTrack) {
 +        auto &list = entry.second;
 +        std::sort(list.begin(), list.end());
@@ -36764,6 +36815,77 @@ index 1974f2e..6c14ed7 100644
 +            }
 +            shift = -back;
 +        }
++        shifts[entry.first] = shift;
++    }
++    if (delta < 0 && KdenliveSettings::autoRippleSync()) {
++        // Keep sync: tracks holding clips of the same group move back together, by the smallest shift among them
++        // (chained through every group). A group member that does not move (not in the ripple, or on a locked track)
++        // keeps all those tracks in place.
++        std::unordered_map<int, int> parent;
++        std::function<int(int)> find = [&](int t) {
++            auto it = parent.find(t);
++            if (it == parent.end()) {
++                parent[t] = t;
++                return t;
++            }
++            if (it->second == t) {
++                return t;
++            }
++            int r = find(it->second);
++            parent[t] = r;
++            return r;
++        };
++        auto unite = [&](int a, int b) { parent[find(a)] = find(b); };
++        std::unordered_set<int> pinned;
++        std::unordered_set<int> seenGroups;
++        for (const auto &entry : perTrack) {
++            find(entry.first);
++            for (const auto &item : entry.second) {
++                int id = item.second;
++                if (syncIgnore.count(id) > 0 || !timeline->m_groups->isInGroup(id)) {
++                    continue;
++                }
++                int root = timeline->m_groups->getRootId(id);
++                if (!seenGroups.insert(root).second) {
++                    continue;
++                }
++                for (int leaf : timeline->m_groups->getLeaves(root)) {
++                    if (syncIgnore.count(leaf) > 0 || (!timeline->isClip(leaf) && !timeline->isComposition(leaf))) {
++                        continue;
++                    }
++                    int ltid = timeline->getItemTrackId(leaf);
++                    if (ltid < 0) {
++                        continue;
++                    }
++                    unite(ltid, entry.first);
++                    if (items.count(leaf) == 0 || perTrack.count(ltid) == 0) {
++                        pinned.insert(ltid);
++                    }
++                }
++            }
++        }
++        std::unordered_map<int, int> rootShift;
++        for (const auto &entry : shifts) {
++            int r = find(entry.first);
++            auto it = rootShift.find(r);
++            rootShift[r] = it == rootShift.end() ? entry.second : qMax(it->second, entry.second);
++        }
++        for (int t : pinned) {
++            rootShift[find(t)] = 0;
++        }
++        for (auto &entry : shifts) {
++            int synced = rootShift[find(entry.first)];
++            if (synced != entry.second) {
++                if (syncLimited != nullptr) {
++                    *syncLimited = true;
++                }
++                entry.second = synced;
++            }
++        }
++    }
++    for (auto &entry : perTrack) {
++        auto &list = entry.second;
++        int shift = shifts[entry.first];
 +        if (shift == 0) {
 +            continue;
 +        }
@@ -36880,7 +37002,7 @@ index 1974f2e..6c14ed7 100644
 +}
 +
 +int TimelineFunctions::rippleDelete(const std::shared_ptr<TimelineItemModel> &timeline, const std::unordered_set<int> &items, bool moveGuides, Fun &undo,
-+                                    Fun &redo)
++                                    Fun &redo, bool *syncLimited)
 +{
 +    int start = -1;
 +    int end = -1;
@@ -36919,11 +37041,11 @@ index 1974f2e..6c14ed7 100644
 +    if (moveGuides) {
 +        timeline->getGuideModel()->rippleMarkers(end, delta, undo, redo);
 +    }
-+    return rippleMoveItems(timeline, following, delta, start, undo, redo) ? delta : INT_MIN;
++    return rippleMoveItems(timeline, following, delta, start, undo, redo, {}, syncLimited) ? delta : INT_MIN;
 +}
 +
 +bool TimelineFunctions::rippleResize(const std::shared_ptr<TimelineItemModel> &timeline, int itemId, int size, bool right, bool moveGuides, Fun &undo,
-+                                     Fun &redo)
++                                     Fun &redo, bool *syncLimited)
 +{
 +    if (!timeline->isClip(itemId)) {
 +        return false;
@@ -36995,6 +37117,11 @@ index 1974f2e..6c14ed7 100644
 +            }
 +        }
 +    }
++    // The group of the trimmed clip is the edit itself: its members do not link tracks in the synced ripple
++    std::unordered_set<int> trimmedGroup = {itemId};
++    if (timeline->m_groups->isInGroup(itemId)) {
++        trimmedGroup = timeline->m_groups->getLeaves(timeline->m_groups->getRootId(itemId));
++    }
 +    // What follows the edge (computed before any change), group members included
 +    std::unordered_set<int> following;
 +    for (const auto &track : timeline->m_allTracks) {
@@ -37063,10 +37190,10 @@ index 1974f2e..6c14ed7 100644
 +    } else if (!resizeParts() || !trimPushed()) {
 +        ok = false;
 +    } else if (right) {
-+        ok = rippleMoveItems(timeline, following, delta, -1, undo, redo) && moveGuidesBy(end, delta);
++        ok = rippleMoveItems(timeline, following, delta, -1, undo, redo, trimmedGroup, syncLimited) && moveGuidesBy(end, delta);
 +    } else {
 +        // Left edge: what starts after the clip start moves back, not before that start (clips reaching it align there)
-+        ok = rippleMoveItems(timeline, following, delta, start, undo, redo) && moveGuidesBy(start - delta, delta);
++        ok = rippleMoveItems(timeline, following, delta, start, undo, redo, trimmedGroup, syncLimited) && moveGuidesBy(start - delta, delta);
 +    }
 +    if (ok) {
 +        restoreRippleMixes(timeline, mixes, undo, redo);
@@ -37121,7 +37248,7 @@ index 1974f2e..6c14ed7 100644
  bool TimelineFunctions::requestItemCopy(const std::shared_ptr<TimelineItemModel> &timeline, int clipId, int trackId, int position)
  {
      Q_ASSERT(timeline->isClip(clipId) || timeline->isComposition(clipId));
-@@ -2660,7 +3216,7 @@ bool TimelineFunctions::pasteTimelineClips(const std::shared_ptr<TimelineItemMod
+@@ -2660,7 +3294,7 @@ bool TimelineFunctions::pasteTimelineClips(const std::shared_ptr<TimelineItemMod
  
          pos -= offset;
          double speed = prod.attribute(QStringLiteral("speed")).toDouble();
@@ -37131,7 +37258,7 @@ index 1974f2e..6c14ed7 100644
              warp_pitch = prod.attribute(QStringLiteral("warp_pitch")).toInt();
          }
 diff --git a/kdenlive-26.08.2/src/timeline2/model/timelinefunctions.hpp b/kdenlive-26.08.2/src/timeline2/model/timelinefunctions.hpp
-index 1044072..022b942 100644
+index 1044072..bf6179b 100644
 --- a/kdenlive-26.08.2/src/timeline2/model/timelinefunctions.hpp
 +++ b/kdenlive-26.08.2/src/timeline2/model/timelinefunctions.hpp
 @@ -13,6 +13,7 @@ SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
@@ -37181,7 +37308,7 @@ index 1044072..022b942 100644
      static bool extractZone(const std::shared_ptr<TimelineItemModel> &timeline, const QVector<int> &tracks, QPoint zone, bool liftOnly, int clipToUnGroup = -1,
                              std::unordered_set<int> clipsToRegroup = {});
      static bool extractZoneWithUndo(const std::shared_ptr<TimelineItemModel> &timeline, const QVector<int> &tracks, QPoint zone, bool liftOnly,
-@@ -142,6 +152,52 @@ struct TimelineFunctions
+@@ -142,6 +152,58 @@ struct TimelineFunctions
      */
      static bool requestInsertSpace(const std::shared_ptr<TimelineItemModel> &timeline, QPoint zone, Fun &undo, Fun &redo,
                                     const QVector<int> &allowedTracks = QVector<int>());
@@ -37198,12 +37325,17 @@ index 1044072..022b942 100644
 +        (groupTrimPush). Then, on all tracks and also for group members: left edge, what starts at the clip start or later
 +        moves by the same amount, not before that start; right edge, what ends after the old end moves by the same amount.
 +        @returns true on success */
-+    static bool rippleResize(const std::shared_ptr<TimelineItemModel> &timeline, int itemId, int size, bool right, bool moveGuides, Fun &undo, Fun &redo);
++    static bool rippleResize(const std::shared_ptr<TimelineItemModel> &timeline, int itemId, int size, bool right, bool moveGuides, Fun &undo, Fun &redo,
++                             bool *syncLimited = nullptr);
 +    /** @brief Catavan (Auto Ripple): move each of @p items alone (also members of groups) by the shift of its track:
 +        @p delta, limited when moving back by the free space before the first moved item of the track and so that no item
-+        starts before @p floor (if > -1). @returns false on failure */
++        starts before @p floor (if > -1). With autoRippleSync, moving back, the tracks linked by the groups of the moved items
++        share the smallest of their shifts, and a group member that stays keeps them in place.
++        @param syncIgnore items whose groups do not link tracks (the group of a trimmed clip)
++        @param syncLimited set to true when keeping the sync made a track move less than its free space allowed
++        @returns false on failure */
 +    static bool rippleMoveItems(const std::shared_ptr<TimelineItemModel> &timeline, const std::unordered_set<int> &items, int delta, int floor,
-+                                Fun &undo, Fun &redo);
++                                Fun &undo, Fun &redo, const std::unordered_set<int> &syncIgnore = {}, bool *syncLimited = nullptr);
 +    /** @brief Catavan (Auto Ripple): a crossfade (mix) taken out during a ripple, to put back between the same clips */
 +    struct RippleMix
 +    {
@@ -37225,7 +37357,8 @@ index 1044072..022b942 100644
 +    /** @brief Catavan (Auto Ripple): delete @p items (and their groups) and pull back what follows them on all tracks,
 +        each track as far as the free space allows, not before the deleted start. @returns the deleted duration (negative), or
 +        INT_MIN on failure */
-+    static int rippleDelete(const std::shared_ptr<TimelineItemModel> &timeline, const std::unordered_set<int> &items, bool moveGuides, Fun &undo, Fun &redo);
++    static int rippleDelete(const std::shared_ptr<TimelineItemModel> &timeline, const std::unordered_set<int> &items, bool moveGuides, Fun &undo, Fun &redo,
++                            bool *syncLimited = nullptr);
 +    /** @brief Catavan: insert a bin clip at @p position on @p tid. A position inside a clip of @p tracks (the tracks the new clip
 +        uses) moves to the end of that clip. When the clip does not fit, the items starting from there move forward by @p duration,
 +        on @p tracks or on all tracks if @p allTracks. @returns true on success, with the new clip in @p id */
@@ -40980,7 +41113,7 @@ index d5b2368..0530f3e 100644
  
      for (int ch = 0; ch < channels; ch++) {
 diff --git a/kdenlive-26.08.2/src/timeline2/view/timelinecontroller.cpp b/kdenlive-26.08.2/src/timeline2/view/timelinecontroller.cpp
-index e024b15..496148e 100644
+index e024b15..2b19ec3 100644
 --- a/kdenlive-26.08.2/src/timeline2/view/timelinecontroller.cpp
 +++ b/kdenlive-26.08.2/src/timeline2/view/timelinecontroller.cpp
 @@ -28,6 +28,7 @@
@@ -41126,7 +41259,7 @@ index e024b15..496148e 100644
      GenTime fromPos(start, pCore->getCurrentFps());
      GenTime toPos(start + offset, pCore->getCurrentFps());
      QList<CommentedTime> guides = m_model->getGuideModel()->getMarkersInRange(start, end);
-@@ -2246,6 +2316,296 @@ void TimelineController::cutClipUnderCursor(int position, int track, int subLaye
+@@ -2246,6 +2316,308 @@ void TimelineController::cutClipUnderCursor(int position, int track, int subLaye
      }
  }
  
@@ -41158,13 +41291,17 @@ index e024b15..496148e 100644
 +    }
 +    Fun undo = []() { return true; };
 +    Fun redo = []() { return true; };
-+    int moved = TimelineFunctions::rippleDelete(m_model, sel, KdenliveSettings::autoRippleMarkers(), undo, redo);
++    bool syncLimited = false;
++    int moved = TimelineFunctions::rippleDelete(m_model, sel, KdenliveSettings::autoRippleMarkers(), undo, redo, &syncLimited);
 +    if (moved == INT_MIN) {
 +        undo();
 +        pCore->displayMessage(i18n("Cannot delete the selection"), ErrorMessage, 500);
 +        return true;
 +    }
 +    pCore->pushUndo(undo, redo, i18n("Ripple delete"));
++    if (syncLimited) {
++        pCore->displayMessage(i18nc("@info:status Catavan", "Ripple limited to keep the grouped clips in sync"), InformationMessage, 2000);
++    }
 +    return true;
 +}
 +
@@ -41349,8 +41486,12 @@ index e024b15..496148e 100644
 +    m_rippleTrimClip = -1;
 +    Fun undo = []() { return true; };
 +    Fun redo = []() { return true; };
-+    if (TimelineFunctions::rippleResize(m_model, clipId, finalSize, right, KdenliveSettings::autoRippleMarkers(), undo, redo)) {
++    bool syncLimited = false;
++    if (TimelineFunctions::rippleResize(m_model, clipId, finalSize, right, KdenliveSettings::autoRippleMarkers(), undo, redo, &syncLimited)) {
 +        pCore->pushUndo(undo, redo, i18n("Ripple trim"));
++        if (syncLimited) {
++            pCore->displayMessage(i18nc("@info:status Catavan", "Ripple limited to keep the grouped clips in sync"), InformationMessage, 2000);
++        }
 +    } else {
 +        undo();
 +        pCore->displayMessage(i18n("Cannot resize the clip"), ErrorMessage, 500);
@@ -41384,8 +41525,12 @@ index e024b15..496148e 100644
 +    }
 +    Fun undo = []() { return true; };
 +    Fun redo = []() { return true; };
-+    if (TimelineFunctions::rippleResize(m_model, clipId, size, right, KdenliveSettings::autoRippleMarkers(), undo, redo)) {
++    bool syncLimited = false;
++    if (TimelineFunctions::rippleResize(m_model, clipId, size, right, KdenliveSettings::autoRippleMarkers(), undo, redo, &syncLimited)) {
 +        pCore->pushUndo(undo, redo, i18n("Ripple trim"));
++        if (syncLimited) {
++            pCore->displayMessage(i18nc("@info:status Catavan", "Ripple limited to keep the grouped clips in sync"), InformationMessage, 2000);
++        }
 +    } else {
 +        undo();
 +        pCore->displayMessage(i18n("Cannot resize the clip"), ErrorMessage, 500);
@@ -41423,7 +41568,7 @@ index e024b15..496148e 100644
  void TimelineController::cutAllClipsUnderCursor(int position)
  {
      if (position == -1) {
-@@ -2255,10 +2615,10 @@ void TimelineController::cutAllClipsUnderCursor(int position)
+@@ -2255,10 +2627,10 @@ void TimelineController::cutAllClipsUnderCursor(int position)
      TimelineFunctions::requestClipCutAll(m_model, position);
  }
  
@@ -41436,7 +41581,7 @@ index e024b15..496148e 100644
      int itemId = spacerOp.first;
      return itemId;
  }
-@@ -2278,6 +2638,31 @@ void TimelineController::spacerMoveGuides(const QVector<int> &ids, int offset)
+@@ -2278,6 +2650,31 @@ void TimelineController::spacerMoveGuides(const QVector<int> &ids, int offset)
      m_model->getGuideModel()->moveMarkersWithoutUndo(ids, offset);
  }
  
@@ -41468,7 +41613,7 @@ index e024b15..496148e 100644
  QVector<int> TimelineController::spacerSelection(int startFrame)
  {
      return m_model->getGuideModel()->getMarkersIdInRange(startFrame, -1);
-@@ -2299,7 +2684,8 @@ bool TimelineController::requestSpacerEndOperation(int clipId, int startPosition
+@@ -2299,7 +2696,8 @@ bool TimelineController::requestSpacerEndOperation(int clipId, int startPosition
          // Move guides back to original position
          m_model->getGuideModel()->moveMarkersWithoutUndo(selectedGuides, startPosition - endPosition, false);
      }
@@ -41478,7 +41623,7 @@ index e024b15..496148e 100644
      return result;
  }
  
-@@ -2637,6 +3023,37 @@ void TimelineController::ripplePosChanged(int size, bool right)
+@@ -2637,6 +3035,37 @@ void TimelineController::ripplePosChanged(int size, bool right)
      pCore->monitorManager()->projectMonitor()->slotTrimmingPos(pos + 1, delta, right ? mainClip->getIn() : pos, right ? pos : mainClip->getOut());
  }
  
@@ -41516,7 +41661,7 @@ index e024b15..496148e 100644
  bool TimelineController::slipProcessSelection(int mainClipId, bool addToSelection)
  {
      std::unordered_set<int> sel = m_model->getCurrentSelection();
-@@ -3239,7 +3656,7 @@ void TimelineController::changeItemSpeed(int clipId, double speed)
+@@ -3239,7 +3668,7 @@ void TimelineController::changeItemSpeed(int clipId, double speed)
      }
  
      bool isSingleOrPartnerClip = false;
@@ -41525,7 +41670,7 @@ index e024b15..496148e 100644
      int duration = 0;
      if (sel.size() > 2) {
          speed = 100.;
-@@ -3258,7 +3675,7 @@ void TimelineController::changeItemSpeed(int clipId, double speed)
+@@ -3258,7 +3687,7 @@ void TimelineController::changeItemSpeed(int clipId, double speed)
          }
          if (isSingleOrPartnerClip) {
              duration = m_model->getItemPlaytime(mainClipId);
@@ -41534,7 +41679,7 @@ index e024b15..496148e 100644
              // single or partner clip selected and speed is provided by argument, if not provided get it from mainClip
              if (!qFuzzyCompare(speed, -1)) {
                  qDebug() << "Requesting speed " << speed << " for clip " << mainClipId;
-@@ -3283,7 +3700,7 @@ void TimelineController::changeItemSpeed(int clipId, double speed)
+@@ -3283,7 +3712,7 @@ void TimelineController::changeItemSpeed(int clipId, double speed)
      double firstSpeed = 0.;
      int firstOriginalDuration = 0;
      int firstDuration = 0;
@@ -41543,7 +41688,7 @@ index e024b15..496148e 100644
      bool isCommonSpeed = true;
      bool isCommonPitchCompensate = true;
      bool isCommonOriginalDuration = true;
-@@ -3291,7 +3708,7 @@ void TimelineController::changeItemSpeed(int clipId, double speed)
+@@ -3291,7 +3720,7 @@ void TimelineController::changeItemSpeed(int clipId, double speed)
      for (int cid : sel) {
          double clipDuration = m_model->getItemPlaytime(cid);
          double clipSpeed = 100. * m_model->getClipSpeed(cid);
@@ -41552,7 +41697,7 @@ index e024b15..496148e 100644
          int clipOriginalDuration = int(clipDuration * qAbs(clipSpeed) / 100.0);
          if (!haveFirstClipStats) {
              firstSpeed = clipSpeed;
-@@ -4805,7 +5222,36 @@ int TimelineController::getItemMovingTrack(int itemId) const
+@@ -4805,7 +5234,36 @@ int TimelineController::getItemMovingTrack(int itemId) const
  
  bool TimelineController::endFakeMove(int clipId, int position, bool updateView, bool logUndo, bool invalidateTimeline)
  {
@@ -41590,7 +41735,7 @@ index e024b15..496148e 100644
      int subLayer = -1;
      if (m_model->isSubTitle(clipId)) {
          subLayer = m_model->getSubtitleLayer(clipId);
-@@ -4957,11 +5403,13 @@ bool TimelineController::endFakeGroupMove(int clipId, int groupId, int delta_tra
+@@ -4957,11 +5415,13 @@ bool TimelineController::endFakeGroupMove(int clipId, int groupId, int delta_tra
      int audio_delta, video_delta;
      audio_delta = video_delta = delta_track;
      int master_trackId = m_model->getItemTrackId(clipId);
@@ -41606,7 +41751,7 @@ index e024b15..496148e 100644
      }
      int min = -1;
      int max = -1;
-@@ -5077,15 +5525,24 @@ bool TimelineController::endFakeGroupMove(int clipId, int groupId, int delta_tra
+@@ -5077,15 +5537,24 @@ bool TimelineController::endFakeGroupMove(int clipId, int groupId, int delta_tra
          }
      }
  
@@ -41639,7 +41784,7 @@ index e024b15..496148e 100644
          return true;
      }
      for (int item : sorted_clips) {
-@@ -5094,6 +5551,9 @@ bool TimelineController::endFakeGroupMove(int clipId, int groupId, int delta_tra
+@@ -5094,6 +5563,9 @@ bool TimelineController::endFakeGroupMove(int clipId, int groupId, int delta_tra
          }
          int trackId = new_track_ids[item];
          int previous_track = old_track_ids[item];
@@ -44414,10 +44559,10 @@ index 0000000..8892af5
 +}
 diff --git a/kdenlive-26.08.2/tests/vegasrippletest.cpp b/kdenlive-26.08.2/tests/vegasrippletest.cpp
 new file mode 100644
-index 0000000..56592f8
+index 0000000..8b226d1
 --- /dev/null
 +++ b/kdenlive-26.08.2/tests/vegasrippletest.cpp
-@@ -0,0 +1,789 @@
+@@ -0,0 +1,947 @@
 +/*
 +    Catavan: Auto Ripple and pushing drop
 +    SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
@@ -44428,6 +44573,7 @@ index 0000000..56592f8
 +#include "core.h"
 +#include "doc/docundostack.hpp"
 +#include "doc/kdenlivedoc.h"
++#include "kdenlivesettings.h"
 +
 +#include <climits>
 +
@@ -45205,6 +45351,163 @@ index 0000000..56592f8
 +        REQUIRE(timeline->suggestCrossfadeMove(b, videoTrack, 138, 0, 0).at(0).toInt() == 138);
 +    }
 +
++    pCore->projectManager()->closeCurrentDocument(false, false);
++}
++
++TEST_CASE("Auto Ripple keeps grouped clips in sync", "[VegasRipple]")
++{
++    auto binModel = pCore->projectItemModel();
++    binModel->clean();
++    std::shared_ptr<DocUndoStack> undoStack = std::make_shared<DocUndoStack>(nullptr);
++    KdenliveDoc document(undoStack, {1, 3});
++    pCore->projectManager()->testSetDocument(&document);
++    QDateTime documentDate = QDateTime::currentDateTime();
++    KdenliveTests::updateTimeline(false, QString(), QString(), documentDate, 0);
++    auto timeline = document.getTimeline(document.uuid());
++    pCore->projectManager()->testSetActiveTimeline(timeline);
++    // "a1" plays the audio track, "v1" the video track of the two videos, "t3" an unrelated track
++    int a1 = timeline->getTrackIndexFromPosition(1);
++    int v1 = timeline->getTrackIndexFromPosition(2);
++    int t3 = timeline->getTrackIndexFromPosition(3);
++    QString binId = KdenliveTests::createProducer(pCore->getProjectProfile(), "red", binModel, 20);
++    QString shortId = KdenliveTests::createProducer(pCore->getProjectProfile(), "green", binModel, 15);
++    Fun undo = []() { return true; };
++    Fun redo = []() { return true; };
++    const bool syncSetting = KdenliveSettings::autoRippleSync();
++    KdenliveSettings::setAutoRippleSync(true);
++
++    // Video A (ungrouped): AV on v1 (0..20, or the 15 frames clip at avPos), AA 0..20 on a1. Video B (grouped): BV and BA
++    // at 20..40
++    int av, aa, bv, ba;
++    auto twoVideos = [&](const QString &aVideo, int avPos = 0) {
++        REQUIRE(timeline->requestClipInsertion(aVideo, v1, avPos, av));
++        REQUIRE(timeline->requestClipInsertion(binId, a1, 0, aa));
++        REQUIRE(timeline->requestClipInsertion(binId, v1, 20, bv));
++        REQUIRE(timeline->requestClipInsertion(binId, a1, 20, ba));
++        REQUIRE(timeline->requestClipsGroup({bv, ba}) > -1);
++    };
++
++    SECTION("Deleting only the audio of A: no room on the video track, nothing moves")
++    {
++        twoVideos(binId);
++        bool limited = false;
++        REQUIRE(TimelineFunctions::rippleDelete(timeline, {aa}, false, undo, redo, &limited) != INT_MIN);
++        REQUIRE(timeline->checkConsistency());
++        REQUIRE(limited);
++        REQUIRE(timeline->getClipPosition(bv) == 20);
++        REQUIRE(timeline->getClipPosition(ba) == 20);
++        REQUIRE(undo());
++        REQUIRE(timeline->checkConsistency());
++        REQUIRE(timeline->isClip(aa));
++    }
++
++    SECTION("Each track alone: the audio of B is pulled, out of sync (as before)")
++    {
++        twoVideos(binId);
++        KdenliveSettings::setAutoRippleSync(false);
++        bool limited = false;
++        REQUIRE(TimelineFunctions::rippleDelete(timeline, {aa}, false, undo, redo, &limited) != INT_MIN);
++        REQUIRE(timeline->checkConsistency());
++        REQUIRE(!limited);
++        REQUIRE(timeline->getClipPosition(bv) == 20);
++        REQUIRE(timeline->getClipPosition(ba) == 0);
++    }
++
++    SECTION("Some room on the video track: B moves as far as it allows, an unrelated track moves alone")
++    {
++        // AV is 15 frames at 5: v1 can move back 5 frames. X (ungrouped) at 30 on t3 moves by the whole deleted duration
++        twoVideos(shortId, 5);
++        int x;
++        REQUIRE(timeline->requestClipInsertion(binId, t3, 30, x));
++        bool limited = false;
++        REQUIRE(TimelineFunctions::rippleDelete(timeline, {aa}, false, undo, redo, &limited) != INT_MIN);
++        REQUIRE(timeline->checkConsistency());
++        REQUIRE(limited);
++        REQUIRE(timeline->getClipPosition(av) == 0);
++        REQUIRE(timeline->getClipPosition(bv) == 15);
++        REQUIRE(timeline->getClipPosition(ba) == 15);
++        REQUIRE(timeline->getClipPosition(x) == 10);
++    }
++
++    SECTION("The link goes on through other groups")
++    {
++        // C (grouped, t3 and a1 after B): its track t3 is free, but it follows the limit of B
++        twoVideos(shortId, 5);
++        int c3, ca;
++        REQUIRE(timeline->requestClipInsertion(binId, t3, 50, c3));
++        REQUIRE(timeline->requestClipInsertion(binId, a1, 50, ca));
++        REQUIRE(timeline->requestClipsGroup({c3, ca}) > -1);
++        REQUIRE(TimelineFunctions::rippleDelete(timeline, {aa}, false, undo, redo) != INT_MIN);
++        REQUIRE(timeline->checkConsistency());
++        REQUIRE(timeline->getClipPosition(ba) == 15);
++        REQUIRE(timeline->getClipPosition(ca) == 45);
++        REQUIRE(timeline->getClipPosition(c3) == 45);
++    }
++
++    SECTION("A group member that does not move keeps its tracks in place")
++    {
++        // Z 10..30 on a1 is deleted. BA (at 40) is grouped with Y, which starts before Z on t3 (it stays)
++        int z, b, y;
++        REQUIRE(timeline->requestClipInsertion(binId, a1, 10, z));
++        REQUIRE(timeline->requestClipInsertion(binId, a1, 40, b));
++        REQUIRE(timeline->requestClipInsertion(binId, t3, 5, y));
++        REQUIRE(timeline->requestClipsGroup({b, y}) > -1);
++        bool limited = false;
++        REQUIRE(TimelineFunctions::rippleDelete(timeline, {z}, false, undo, redo, &limited) != INT_MIN);
++        REQUIRE(timeline->checkConsistency());
++        REQUIRE(limited);
++        REQUIRE(timeline->getClipPosition(b) == 40);
++        REQUIRE(timeline->getClipPosition(y) == 5);
++    }
++
++    SECTION("Ripple trim: shrinking the audio of A pulls B while the video track has room")
++    {
++        twoVideos(binId);
++        bool limited = false;
++        REQUIRE(TimelineFunctions::rippleResize(timeline, aa, 12, true, false, undo, redo, &limited));
++        REQUIRE(timeline->checkConsistency());
++        REQUIRE(limited);
++        REQUIRE(timeline->getClipPlaytime(aa) == 12);
++        REQUIRE(timeline->getClipPosition(bv) == 20);
++        REQUIRE(timeline->getClipPosition(ba) == 20);
++        REQUIRE(undo());
++        REQUIRE(timeline->checkConsistency());
++        REQUIRE(timeline->getClipPlaytime(aa) == 20);
++    }
++
++    SECTION("Ripple trim with some room: B follows up to the free space")
++    {
++        // AV 0..15: 5 free frames before BV
++        twoVideos(shortId);
++        bool limited = false;
++        REQUIRE(TimelineFunctions::rippleResize(timeline, aa, 12, true, false, undo, redo, &limited));
++        REQUIRE(timeline->checkConsistency());
++        REQUIRE(limited);
++        REQUIRE(timeline->getClipPosition(bv) == 15);
++        REQUIRE(timeline->getClipPosition(ba) == 15);
++        // Left edge too: the start of AA stays, B cannot go further back (no room left on v1)
++        REQUIRE(TimelineFunctions::rippleResize(timeline, aa, 8, false, false, undo, redo));
++        REQUIRE(timeline->checkConsistency());
++        REQUIRE(timeline->getClipPosition(aa) == 0);
++        REQUIRE(timeline->getClipPlaytime(aa) == 8);
++        REQUIRE(timeline->getClipPosition(bv) == 15);
++        REQUIRE(timeline->getClipPosition(ba) == 15);
++    }
++
++    SECTION("Ripple trim of a grouped video: both tracks have room, B moves by the whole amount")
++    {
++        twoVideos(binId);
++        REQUIRE(timeline->requestClipsGroup({av, aa}) > -1);
++        bool limited = false;
++        REQUIRE(TimelineFunctions::rippleResize(timeline, aa, 12, true, false, undo, redo, &limited));
++        REQUIRE(timeline->checkConsistency());
++        REQUIRE(!limited);
++        REQUIRE(timeline->getClipPlaytime(av) == 12);
++        REQUIRE(timeline->getClipPosition(bv) == 12);
++        REQUIRE(timeline->getClipPosition(ba) == 12);
++    }
++
++    KdenliveSettings::setAutoRippleSync(syncSetting);
 +    pCore->projectManager()->closeCurrentDocument(false, false);
 +}
 diff --git a/kdenlive-26.08.2/tests/vegasselectiontest.cpp b/kdenlive-26.08.2/tests/vegasselectiontest.cpp

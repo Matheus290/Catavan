@@ -165,6 +165,14 @@ How each feature works, the decisions behind it and how it was tested. For users
   (`groupTrimPush`). Then the ripple on all tracks, group members included, each item moved alone
   (`rippleMoveItems`, shift per track): left edge → what starts at the clip start or later, never before that start
   (it aligns there); right edge → what ends after the old end, by the same amount. Deleting uses `rippleMoveItems` too.
+- Keep Sync (option `autoRippleSync`, default on; Keep Sync / Each Track Alone in the Auto Ripple menu): moving back
+  (delete, shrinking trim, left-edge trim), `rippleMoveItems` first computes each track's shift as above, then links
+  the tracks holding members of the same group among the moved items (union-find over track ids, chained through
+  every group) and gives all of them the smallest shift. A group member that does not move (crossing the edit point,
+  or on a locked track) keeps its linked tracks in place. Tracks with no group link still move alone. The group of a
+  trimmed clip is the edit itself and links nothing (`syncIgnore`). When the sync made a track move less than its
+  free space allowed, `syncLimited` is set and the controller shows "Ripple limited to keep the grouped clips in
+  sync". Moving forward (growing, pushing drop, ripple drag) already moves every track by the same amount.
 - Crossfades in a ripple: resizing or moving one clip of a mix alone leaves the mix where it was (an inconsistent
   track: "Mix not aligned"). `rippleResize` (for the parts, pushed and following items) and `rippleMoveItems` (for the
   moved items) take the mixes out first (`removeRippleMixes`: the two clips are cut at the mix cut) and put them back at

@@ -10,7 +10,7 @@
      </entry>
  
      <entry name="renderInterp" type="String">
-@@ -427,6 +428,151 @@
+@@ -427,6 +428,166 @@
        <default>true</default>
      </entry>
  
@@ -54,6 +54,11 @@
 +      <default>true</default>
 +    </entry>
 +
++    <entry name="autoRippleSync" type="Bool">
++      <label>Auto Ripple keeps grouped clips in sync: when pulling back, the tracks holding clips of the same group move together, as far as the free space of all of them allows (otherwise each track moves alone).</label>
++      <default>true</default>
++    </entry>
++
 +    <entry name="groupTrimPush" type="Bool">
 +      <label>Trimming a grouped clip: grouped clips whose edge is reached are pushed along, and stop at the end of their material.</label>
 +      <default>true</default>
@@ -67,6 +72,11 @@
 +    <entry name="rippleTrimLive" type="Bool">
 +      <label>Auto Ripple: the following clips move while dragging a clip edge (otherwise only when the mouse is released).</label>
 +      <default>false</default>
++    </entry>
++
++    <entry name="freeTrackLayout" type="Bool">
++      <label>Video and audio tracks can be placed in any order; an audio/video clip dropped on a video track puts its audio on the free audio tracks right below it, creating the missing ones.</label>
++      <default>true</default>
 +    </entry>
 +
 +    <entry name="dropPushesClips" type="Bool">
@@ -134,6 +144,11 @@
 +      <default>true</default>
 +    </entry>
 +
++    <entry name="crossfadeOverlapMark" type="Int">
++      <label>While dragging, an X marks the overlap of the clips: 0 never, 1 only on a new overlap, 2 always (also over a crossfade the clips already have).</label>
++      <default>2</default>
++    </entry>
++
 +    <entry name="monitorSpeedSlider" type="Bool">
 +      <label>Playback speed slider in the status bar, with audio at speeds up to 4x (needs restart).</label>
 +      <default>true</default>
@@ -162,7 +177,7 @@
      <entry name="normalizechannels" type="Bool">
        <label>Normalize audio channels in thumbnails.</label>
        <default>true</default>
-@@ -451,7 +597,8 @@
+@@ -451,7 +612,8 @@
  
      <entry name="pauseonseek" type="Bool">
        <label>Pause playback when seeking.</label>
@@ -172,7 +187,7 @@
      </entry>
  
      <entry name="rewindOnStop" type="Bool">
-@@ -672,7 +819,7 @@
+@@ -672,7 +834,7 @@
      </entry>
  
      <entry name="kdenliverendererpath" type="Path">
@@ -181,7 +196,7 @@
        <default></default>
      </entry>
  
-@@ -723,13 +870,14 @@
+@@ -723,13 +885,14 @@
      </entry>
  
      <entry name="maxcachesize" type="Int">
@@ -198,7 +213,7 @@
      </entry>
  
      <entry name="usePowerManagement" type="Bool">
-@@ -738,7 +886,7 @@
+@@ -738,7 +901,7 @@
      </entry>
  
      <entry name="lastCacheCheck" type="DateTime">
@@ -207,7 +222,7 @@
        <default></default>
      </entry>
  
-@@ -1109,7 +1257,8 @@
+@@ -1109,7 +1272,8 @@
  
      <entry name="timelinemousezoomonplayhead" type="Bool">
        <label>Mouse zoom on timeline based on playhead position, not mouse position.</label>
@@ -217,7 +232,7 @@
      </entry>
  
      <entry name="transitionfollowcursor" type="Bool">
-@@ -1480,15 +1629,15 @@
+@@ -1480,15 +1644,15 @@
        <default>true</default>
      </entry>
      <entry name="lastSeenVersionMajor" type="Int">
@@ -238,7 +253,7 @@
  
 --- a/kdenlive-26.08.2/src/ui/configtimeline_ui.ui
 +++ b/kdenlive-26.08.2/src/ui/configtimeline_ui.ui
-@@ -234,6 +234,263 @@
+@@ -234,6 +234,320 @@
      </widget>
     </item>
     <item row="22" column="0">
@@ -379,14 +394,61 @@
 +    </widget>
 +   </item>
 +   <item row="35" column="1">
-+    <widget class="QCheckBox" name="kcfg_overlapCrossfade">
-+     <property name="toolTip">
-+      <string>Dragging a clip over the start or end of another clip on the same track overlaps them and creates a crossfade (mix) as long as the overlap; dragging it away removes the crossfade</string>
-+     </property>
-+     <property name="text">
-+      <string>Overlapping clips creates a crossfade</string>
-+     </property>
-+    </widget>
++    <layout class="QVBoxLayout" name="crossfadeLayout">
++     <item>
++      <widget class="QCheckBox" name="kcfg_overlapCrossfade">
++       <property name="toolTip">
++        <string>Dragging a clip over the start or end of another clip on the same track overlaps them and creates a crossfade (mix) as long as the overlap; dragging it away removes the crossfade</string>
++       </property>
++       <property name="text">
++        <string>Overlapping clips creates a crossfade</string>
++       </property>
++      </widget>
++     </item>
++     <item>
++      <layout class="QHBoxLayout" name="crossfadeMarkLayout">
++       <item>
++        <widget class="QLabel" name="crossfadeMarkLabel">
++         <property name="text">
++          <string>Show the X of the overlap while dragging:</string>
++         </property>
++         <property name="buddy">
++          <cstring>kcfg_crossfadeOverlapMark</cstring>
++         </property>
++        </widget>
++       </item>
++       <item>
++        <widget class="QComboBox" name="kcfg_crossfadeOverlapMark">
++         <property name="toolTip">
++          <string>While a clip is dragged, an X (the clip before fades out, the dragged one fades in) marks where the clips overlap. "When an overlap starts" shows it only on a new overlap; "Always" shows it over the crossfades the clips already have too</string>
++         </property>
++         <item>
++          <property name="text">
++           <string>Never</string>
++          </property>
++         </item>
++         <item>
++          <property name="text">
++           <string>When an overlap starts</string>
++          </property>
++         </item>
++         <item>
++          <property name="text">
++           <string>Always</string>
++          </property>
++         </item>
++        </widget>
++       </item>
++       <item>
++        <spacer name="crossfadeMarkSpacer">
++         <property name="orientation">
++          <enum>Qt::Orientation::Horizontal</enum>
++         </property>
++        </spacer>
++       </item>
++      </layout>
++     </item>
++    </layout>
 +   </item>
 +   <item row="36" column="1">
 +    <widget class="QCheckBox" name="kcfg_timelinemousezoomonplayhead">
@@ -498,11 +560,21 @@
 +     </property>
 +    </widget>
 +   </item>
-+   <item row="47" column="0">
++   <item row="47" column="1">
++    <widget class="QCheckBox" name="kcfg_freeTrackLayout">
++     <property name="toolTip">
++      <string>Video and audio tracks keep the order you give them and can be mixed freely (Add Track and Move Track Up/Down accept any position). Dropping a clip with audio on a video track puts each audio stream on the audio tracks right below it, skipping those with a clip in the way, and creates the missing audio tracks</string>
++     </property>
++     <property name="text">
++      <string>Free track layout (audio tracks below each video track)</string>
++     </property>
++    </widget>
++   </item>
++   <item row="48" column="0">
      <spacer name="verticalSpacer">
       <property name="orientation">
        <enum>Qt::Orientation::Vertical</enum>
-@@ -304,6 +561,31 @@
+@@ -304,6 +618,33 @@
    <tabstop>kcfg_multistream</tabstop>
    <tabstop>kcfg_multistream_checktrack</tabstop>
    <tabstop>kcfg_uiDebugMode</tabstop>
@@ -515,11 +587,13 @@
 +  <tabstop>kcfg_markersKeepPlayhead</tabstop>
 +  <tabstop>kcfg_autoRippleTool</tabstop>
 +  <tabstop>kcfg_dropPushesClips</tabstop>
++  <tabstop>kcfg_freeTrackLayout</tabstop>
 +  <tabstop>kcfg_monitorSpeedSlider</tabstop>
 +  <tabstop>kcfg_rippleTrimLive</tabstop>
 +  <tabstop>kcfg_groupTrimPush</tabstop>
 +  <tabstop>kcfg_wheelZoomsTimeline</tabstop>
 +  <tabstop>kcfg_overlapCrossfade</tabstop>
++  <tabstop>kcfg_crossfadeOverlapMark</tabstop>
 +  <tabstop>kcfg_timelinemousezoomonplayhead</tabstop>
 +  <tabstop>kcfg_scrollReleasesPlayhead</tabstop>
 +  <tabstop>kcfg_ungroupSelectedOnly</tabstop>
@@ -607,7 +681,16 @@
  
      // rebuild timeline clip menu
      m_timelineTabs->buildClipMenu();
-@@ -1415,7 +1432,10 @@
+@@ -1308,6 +1325,8 @@
+     clipTypeGroup->addAction(splitView);
+     clipTypeGroup->addAction(splitView2);
+     connect(clipTypeGroup, &QActionGroup::triggered, this, &MainWindow::slotUpdateTimelineView);
++    // Catavan: with the free track layout the tracks keep their real order, these view modes do not apply
++    clipTypeGroup->setEnabled(!KdenliveSettings::freeTrackLayout());
+ 
+     // Create audio waveform zoom actions
+     m_audioZoomIn = new QAction(QIcon::fromTheme(QStringLiteral("zoom-in")), i18n("Zoom In Audio Waveforms"), this);
+@@ -1415,7 +1434,10 @@
      QAction *sameTrack = new QAction(QIcon::fromTheme(QStringLiteral("composite-track-preview")), i18n("Mix Clips"), this);
      sameTrack->setWhatsThis(
          xi18nc("@info:whatsthis", "Creates a same-track transition between the selected clip and the adjacent one closest to the playhead."));
@@ -619,7 +702,7 @@
      connect(sameTrack, &QAction::triggered, this, [this]() { getCurrentTimeline()->controller()->mixClip(); });
  
      // toolbar->setToolButtonStyle(Qt::ToolButtonIconOnly);
-@@ -1615,6 +1635,68 @@
+@@ -1615,6 +1637,68 @@
  
      int small = style()->pixelMetric(QStyle::PM_SmallIconSize);
      statusBar()->setMaximumHeight(2 * small);
@@ -688,7 +771,7 @@
      m_messageLabel = new StatusBarMessageLabel(this);
      m_messageLabel->setSizePolicy(QSizePolicy::MinimumExpanding, QSizePolicy::MinimumExpanding);
      connect(this, &MainWindow::displayMessage, m_messageLabel, &StatusBarMessageLabel::setMessage);
-@@ -1631,9 +1713,48 @@
+@@ -1631,9 +1715,62 @@
      addAction(QStringLiteral("insert_mode"), m_insertEditTool);
  
      KActionCategory *toolsActionCategory = new KActionCategory(i18n("Tools"), actionCollection());
@@ -724,6 +807,20 @@
 +    }
 +    (KdenliveSettings::autoRippleMarkers() ? rippleMarkers : rippleClips)->setChecked(true);
 +    connect(rippleMarkers, &QAction::toggled, this, [](bool checked) { KdenliveSettings::setAutoRippleMarkers(checked); });
++    // Catavan: pulling back keeps the grouped clips in sync, or each track moves alone
++    rippleModeMenu->addSeparator();
++    auto *rippleSyncModes = new QActionGroup(this);
++    QAction *rippleSync = rippleModeMenu->addAction(i18nc("@option Catavan auto ripple mode", "Keep Sync"));
++    rippleSync->setToolTip(i18nc("@info:tooltip Catavan", "Clips grouped with the pulled clips move along, as far as the free space allows"));
++    QAction *rippleTrackOnly = rippleModeMenu->addAction(i18nc("@option Catavan auto ripple mode", "Each Track Alone"));
++    rippleTrackOnly->setToolTip(i18nc("@info:tooltip Catavan", "Each track is pulled back as far as its own free space allows, even if grouped clips lose sync"));
++    rippleModeMenu->setToolTipsVisible(true);
++    for (QAction *a : {rippleSync, rippleTrackOnly}) {
++        a->setCheckable(true);
++        rippleSyncModes->addAction(a);
++    }
++    (KdenliveSettings::autoRippleSync() ? rippleSync : rippleTrackOnly)->setChecked(true);
++    connect(rippleSync, &QAction::toggled, this, [](bool checked) { KdenliveSettings::setAutoRippleSync(checked); });
 +    auto *autoRippleButton = new QToolButton(this);
 +    autoRippleButton->setDefaultAction(autoRipple);
 +    autoRippleButton->setPopupMode(QToolButton::MenuButtonPopup);
@@ -740,7 +837,7 @@
      addAction(QStringLiteral("ripple_tool"), m_buttonRippleTool, {}, toolsActionCategory);
      // addAction(QStringLiteral("roll_tool"), m_buttonRollTool, QKeySequence(), toolsActionCategory);
      addAction(QStringLiteral("slip_tool"), m_buttonSlipTool, {}, toolsActionCategory);
-@@ -2038,6 +2159,10 @@
+@@ -2038,6 +2175,10 @@
      addAction(QStringLiteral("cut_timeline_all_clips"), i18n("Cut All Clips"), this, SLOT(slotCutTimelineAllClips()),
                QIcon::fromTheme(QStringLiteral("edit-cut")), Qt::CTRL | Qt::SHIFT | Qt::Key_R);
  
@@ -751,7 +848,7 @@
      addAction(QStringLiteral("delete_timeline_clip"), i18n("Delete Selected Item"), this, SLOT(slotDeleteItem()),
                QIcon::fromTheme(QStringLiteral("edit-delete")), Qt::Key_Delete);
  
-@@ -2066,12 +2191,20 @@
+@@ -2066,12 +2207,20 @@
                                     QIcon::fromTheme(QStringLiteral("object-group")), Qt::CTRL | Qt::Key_G, clipActionCategory);
      // "G" as data means this action should only be available for multiple items selection
      groupClip->setData('G');
@@ -772,7 +869,7 @@
      ungroupClip->setEnabled(false);
  
      QAction *sentToSequence = addAction(QStringLiteral("send_sequence"), i18n("Create Sequence from Selection"), this, SLOT(slotCreateSequenceFromSelection()),
-@@ -2180,8 +2313,9 @@
+@@ -2180,8 +2329,9 @@
      disablePreview->setCheckable(true);
      addAction(QStringLiteral("disable_preview"), disablePreview);
  
@@ -783,7 +880,7 @@
      addAction(QStringLiteral("delete_sequence_marker"), i18n("Delete Timeline Marker"), this, SLOT(slotDeleteGuide()),
                QIcon::fromTheme(QStringLiteral("bookmark-remove")));
      addAction(QStringLiteral("delete_all_sequence_markers"), i18n("Delete All Timeline Markers"), this, SLOT(slotDeleteAllSequenceMarkers()),
-@@ -2837,7 +2971,7 @@
+@@ -2837,7 +2987,7 @@
      KShortcutsDialog *dialog = new KShortcutsDialog(KShortcutsEditor::AllActions, KShortcutsEditor::LetterShortcutsAllowed, this);
  
      KNSWidgets::Action *downloadKeybordSchemes =
@@ -792,7 +889,7 @@
      connect(downloadKeybordSchemes, &KNSWidgets::Action::dialogFinished, this, [&, dialog](const QList<KNSCore::Entry> &changedEntries) {
          if (changedEntries.count() > 0) {
              for (auto &entry : changedEntries) {
-@@ -2954,7 +3088,7 @@
+@@ -2954,7 +3104,7 @@
  {
      if (clean) {
          if (KMessageBox::warningContinueCancel(this,
@@ -801,7 +898,28 @@
                                                 i18nc("@title:window", "Reset Configuration")) != KMessageBox::Continue) {
              return;
          }
-@@ -3417,6 +3551,11 @@
+@@ -2989,6 +3139,20 @@
+     m_buttonVideoThumbs->setChecked(KdenliveSettings::videothumbnails());
+     m_buttonShowMarkers->setChecked(KdenliveSettings::showmarkers());
+ 
++    // Catavan: free track layout switched, show the tracks in their new order
++    static bool freeTrackLayout = KdenliveSettings::freeTrackLayout();
++    if (freeTrackLayout != KdenliveSettings::freeTrackLayout()) {
++        freeTrackLayout = KdenliveSettings::freeTrackLayout();
++        for (const char *name : {"timeline_view_split", "timeline_view_split_reverse", "timeline_mixed_view"}) {
++            if (QAction *viewAction = actionCollection()->action(QLatin1String(name))) {
++                viewAction->setEnabled(!freeTrackLayout);
++            }
++        }
++        if (getCurrentTimeline() && getCurrentTimeline()->model()) {
++            getCurrentTimeline()->model()->_resetView();
++        }
++    }
++
+     // Update list of transcoding profiles
+     buildDynamicActions();
+     loadClipActions();
+@@ -3417,6 +3581,11 @@
      getCurrentTimeline()->controller()->replaceClip();
  }
  
@@ -813,7 +931,7 @@
  void MainWindow::slotCutTimelineAllClips()
  {
      getCurrentTimeline()->controller()->cutAllClipsUnderCursor();
-@@ -5286,8 +5425,37 @@
+@@ -5286,8 +5455,37 @@
      clipboard->setText(debuginfo);
  }
  
@@ -851,7 +969,7 @@
      switch (event->type()) {
      case QEvent::ShortcutOverride:
          if (static_cast<QKeyEvent *>(event)->key() == Qt::Key_Escape) {
-@@ -5548,8 +5716,8 @@
+@@ -5548,8 +5746,8 @@
          return;
      }
      if (KdenliveSettings::checkForUpdate()) {
@@ -872,8 +990,14 @@
  
  #include <QDir>
  
-@@ -44,7 +45,8 @@
+@@ -42,9 +43,14 @@
+     static bool requestClipCut(const std::shared_ptr<TimelineItemModel> &timeline, int clipId, int position, Fun &undo, Fun &redo);
+     /** @brief This is the same function, except that it accumulates undo/redo and do not deal with groups. Do not call directly */
      static bool processClipCut(const std::shared_ptr<TimelineItemModel> &timeline, int clipId, int position, int &newId, Fun &undo, Fun &redo);
++    /** @brief Catavan: cut inside the crossfade between firstId and secondId (clipId is one of them). The piece next to the
++       other clip keeps the crossfade, shortened to its side of the cut; the other clip loses its overlap past the cut */
++    static bool processClipCutInMix(const std::shared_ptr<TimelineItemModel> &timeline, int clipId, int firstId, int secondId, int position, int &newId,
++                                    Fun &undo, Fun &redo);
  
      /** @brief Cuts all clips at given position */
 -    static bool requestClipCutAll(std::shared_ptr<TimelineItemModel> timeline, int position);
@@ -882,7 +1006,7 @@
  
      /** @brief Makes a perfect clone of a given clip, but do not insert it */
      static bool cloneClip(const std::shared_ptr<TimelineItemModel> &timeline, int clipId, int &newId, PlaylistState::ClipState state, int audioStream,
-@@ -119,16 +121,20 @@
+@@ -119,16 +125,20 @@
          @param position
          @param ignoreMultiTrackGroups
          @param allowGroupBreaking Whether independent move of grouped items is allowed
@@ -905,7 +1029,7 @@
      static bool extractZone(const std::shared_ptr<TimelineItemModel> &timeline, const QVector<int> &tracks, QPoint zone, bool liftOnly, int clipToUnGroup = -1,
                              std::unordered_set<int> clipsToRegroup = {});
      static bool extractZoneWithUndo(const std::shared_ptr<TimelineItemModel> &timeline, const QVector<int> &tracks, QPoint zone, bool liftOnly,
-@@ -142,6 +148,52 @@
+@@ -142,6 +152,58 @@
      */
      static bool requestInsertSpace(const std::shared_ptr<TimelineItemModel> &timeline, QPoint zone, Fun &undo, Fun &redo,
                                     const QVector<int> &allowedTracks = QVector<int>());
@@ -922,12 +1046,17 @@
 +        (groupTrimPush). Then, on all tracks and also for group members: left edge, what starts at the clip start or later
 +        moves by the same amount, not before that start; right edge, what ends after the old end moves by the same amount.
 +        @returns true on success */
-+    static bool rippleResize(const std::shared_ptr<TimelineItemModel> &timeline, int itemId, int size, bool right, bool moveGuides, Fun &undo, Fun &redo);
++    static bool rippleResize(const std::shared_ptr<TimelineItemModel> &timeline, int itemId, int size, bool right, bool moveGuides, Fun &undo, Fun &redo,
++                             bool *syncLimited = nullptr);
 +    /** @brief Catavan (Auto Ripple): move each of @p items alone (also members of groups) by the shift of its track:
 +        @p delta, limited when moving back by the free space before the first moved item of the track and so that no item
-+        starts before @p floor (if > -1). @returns false on failure */
++        starts before @p floor (if > -1). With autoRippleSync, moving back, the tracks linked by the groups of the moved items
++        share the smallest of their shifts, and a group member that stays keeps them in place.
++        @param syncIgnore items whose groups do not link tracks (the group of a trimmed clip)
++        @param syncLimited set to true when keeping the sync made a track move less than its free space allowed
++        @returns false on failure */
 +    static bool rippleMoveItems(const std::shared_ptr<TimelineItemModel> &timeline, const std::unordered_set<int> &items, int delta, int floor,
-+                                Fun &undo, Fun &redo);
++                                Fun &undo, Fun &redo, const std::unordered_set<int> &syncIgnore = {}, bool *syncLimited = nullptr);
 +    /** @brief Catavan (Auto Ripple): a crossfade (mix) taken out during a ripple, to put back between the same clips */
 +    struct RippleMix
 +    {
@@ -949,7 +1078,8 @@
 +    /** @brief Catavan (Auto Ripple): delete @p items (and their groups) and pull back what follows them on all tracks,
 +        each track as far as the free space allows, not before the deleted start. @returns the deleted duration (negative), or
 +        INT_MIN on failure */
-+    static int rippleDelete(const std::shared_ptr<TimelineItemModel> &timeline, const std::unordered_set<int> &items, bool moveGuides, Fun &undo, Fun &redo);
++    static int rippleDelete(const std::shared_ptr<TimelineItemModel> &timeline, const std::unordered_set<int> &items, bool moveGuides, Fun &undo, Fun &redo,
++                            bool *syncLimited = nullptr);
 +    /** @brief Catavan: insert a bin clip at @p position on @p tid. A position inside a clip of @p tracks (the tracks the new clip
 +        uses) moves to the end of that clip. When the clip does not fit, the items starting from there move forward by @p duration,
 +        on @p tracks or on all tracks if @p allTracks. @returns true on success, with the new clip in @p id */
@@ -979,7 +1109,90 @@
      if (audioStream == -1) {
          audioStream = timeline->m_allClips[clipId]->getIntProperty(QStringLiteral("audio_index"));
      }
-@@ -363,7 +366,7 @@
+@@ -162,6 +165,23 @@
+         newId = timeline->cutSubtitle(layer, position, undo, redo);
+         return newId > -1;
+     }
++    {
++        // Catavan: a cut inside a crossfade. Splitting the clip as usual left a piece covered by the other clip
++        // (inconsistent track) or was refused
++        auto track = timeline->getTrackById_const(trackId);
++        if (track->hasStartMix(clipId)) {
++            int firstId = track->getMixInfo(clipId).first.firstClipId;
++            if (position <= timeline->getItemPosition(firstId) + timeline->getItemPlaytime(firstId)) {
++                return processClipCutInMix(timeline, clipId, firstId, clipId, position, newId, undo, redo);
++            }
++        }
++        if (track->hasEndMix(clipId)) {
++            int secondId = track->getSecondMixPartner(clipId);
++            if (position >= timeline->getItemPosition(secondId) && position < start + duration) {
++                return processClipCutInMix(timeline, clipId, clipId, secondId, position, newId, undo, redo);
++            }
++        }
++    }
+     bool hasEndMix = timeline->getTrackById_const(trackId)->hasEndMix(clipId);
+     bool hasStartMix = timeline->getTrackById_const(trackId)->hasStartMix(clipId);
+     int subplaylist = timeline->m_allClips[clipId]->getSubPlaylistIndex();
+@@ -236,6 +256,58 @@
+     return res;
+ }
+ 
++bool TimelineFunctions::processClipCutInMix(const std::shared_ptr<TimelineItemModel> &timeline, int clipId, int firstId, int secondId, int position,
++                                            int &newId, Fun &undo, Fun &redo)
++{
++    const int trackId = timeline->getClipTrackId(clipId);
++    auto track = timeline->getTrackById(trackId);
++    const bool cutSecond = clipId == secondId;
++    const int mixStart = timeline->getItemPosition(secondId);
++    const int mixEnd = timeline->getItemPosition(firstId) + timeline->getItemPlaytime(firstId);
++    // The crossfade left: from its start to the cut when the second clip is cut, from the cut to its end otherwise
++    const int length = cutSecond ? position - mixStart : mixEnd - position;
++    const int overlapStart = cutSecond ? mixStart : position;
++    // A crossfade needs 2 frames; with less, the two clips just meet at the edge of the old crossfade
++    const bool keepMix = length >= 2;
++    const int secondPart = length / 2;
++    const int firstPart = length - secondPart;
++    // requestClipMix extends both clips from a hard cut: firstPart to the right, secondPart to the left
++    const int hardCut = keepMix ? overlapStart + secondPart : (cutSecond ? mixStart : mixEnd);
++    const bool audio = track->isAudioTrack();
++    std::pair<QString, QVector<QPair<QString, QVariant>>> params;
++    if (!audio) {
++        params = track->getMixParams(secondId);
++    }
++    if (!track->requestRemoveMix({firstId, secondId}, undo, redo)) {
++        return false;
++    }
++    // Both clips meet at the hard cut (shrinking one before growing the other)
++    auto setEnd = [&](int cid, int end) {
++        const std::shared_ptr<ClipModel> &clip = timeline->m_allClips[cid];
++        int size = end - clip->getPosition();
++        return size == clip->getPlaytime() || clip->requestResize(size, true, undo, redo, true, track->hasMix(cid));
++    };
++    auto setStart = [&](int cid, int begin) {
++        const std::shared_ptr<ClipModel> &clip = timeline->m_allClips[cid];
++        int size = clip->getPosition() + clip->getPlaytime() - begin;
++        return size == clip->getPlaytime() || clip->requestResize(size, false, undo, redo, true, track->hasMix(cid));
++    };
++    bool ok = hardCut < timeline->getItemPosition(secondId) ? setEnd(firstId, hardCut) && setStart(secondId, hardCut)
++                                                            : setStart(secondId, hardCut) && setEnd(firstId, hardCut);
++    // Then the usual cut, with no crossfade in the way
++    ok = ok && processClipCut(timeline, clipId, position, newId, undo, redo);
++    if (ok && keepMix) {
++        const int pieceFirst = cutSecond ? firstId : newId;
++        const int pieceSecond = cutSecond ? clipId : secondId;
++        ok = timeline->requestClipMix(audio ? QStringLiteral("mix") : QStringLiteral("luma"), {pieceFirst, pieceSecond}, {firstPart, secondPart}, trackId,
++                                      hardCut, true, true, true, undo, redo, false);
++        if (ok && !audio) {
++            track->setMixAsset(pieceSecond, params.first, params.second, undo, redo);
++        }
++    }
++    return ok;
++}
++
+ bool TimelineFunctions::requestClipCut(std::shared_ptr<TimelineItemModel> timeline, int clipId, int position)
+ {
+     std::function<bool(void)> undo = []() { return true; };
+@@ -363,7 +435,7 @@
      return count > 0;
  }
  
@@ -988,7 +1201,7 @@
  {
      QVector<std::shared_ptr<TrackModel>> affectedTracks;
      std::function<bool(void)> undo = []() { return true; };
-@@ -374,6 +377,14 @@
+@@ -374,6 +446,14 @@
              affectedTracks << track;
          }
      }
@@ -1003,7 +1216,7 @@
  
      unsigned count = 0;
      auto subModel = timeline->getSubtitleModel();
-@@ -424,13 +435,18 @@
+@@ -424,13 +504,18 @@
  }
  
  std::pair<int, int> TimelineFunctions::requestSpacerStartOperation(const std::shared_ptr<TimelineItemModel> &timeline, int trackId, int position,
@@ -1023,7 +1236,7 @@
      timeline->requestClearSelection();
      // Find the first clip on each track to calculate the minimum space operation
      QMap<int, int> firstClipOnTrack;
-@@ -625,17 +641,13 @@
+@@ -625,17 +710,13 @@
  }
  
  bool TimelineFunctions::requestSpacerEndOperation(const std::shared_ptr<TimelineItemModel> &timeline, int itemId, int startPosition, int endPosition,
@@ -1044,7 +1257,7 @@
      }
  
      // Move group back to original position
-@@ -678,7 +690,18 @@
+@@ -678,7 +759,18 @@
              mainGroup = timeline->m_groups->getRootId(itemId);
          }
      }
@@ -1064,7 +1277,7 @@
          if (clips.size() > 1) {
              final = timeline->requestGroupMove(itemId, mainGroup, 0, endPosition - startPosition, true, true, undo, redo);
              for (auto i : clips) {
-@@ -1070,6 +1093,461 @@
+@@ -1070,6 +1162,548 @@
      return result;
  }
  
@@ -1137,7 +1350,7 @@
 +}
 +
 +bool TimelineFunctions::rippleMoveItems(const std::shared_ptr<TimelineItemModel> &timeline, const std::unordered_set<int> &items, int delta, int floor,
-+                                        Fun &undo, Fun &redo)
++                                        Fun &undo, Fun &redo, const std::unordered_set<int> &syncIgnore, bool *syncLimited)
 +{
 +    if (delta == 0 || items.empty()) {
 +        return true;
@@ -1159,6 +1372,8 @@
 +        }
 +        perTrack[tid].push_back({timeline->getItemPosition(id), id});
 +    }
++    // Shift of each track: moving back, limited by the free space before its first moved item and by the floor
++    std::unordered_map<int, int> shifts;
 +    for (auto &entry : perTrack) {
 +        auto &list = entry.second;
 +        std::sort(list.begin(), list.end());
@@ -1178,6 +1393,77 @@
 +            }
 +            shift = -back;
 +        }
++        shifts[entry.first] = shift;
++    }
++    if (delta < 0 && KdenliveSettings::autoRippleSync()) {
++        // Keep sync: tracks holding clips of the same group move back together, by the smallest shift among them
++        // (chained through every group). A group member that does not move (not in the ripple, or on a locked track)
++        // keeps all those tracks in place.
++        std::unordered_map<int, int> parent;
++        std::function<int(int)> find = [&](int t) {
++            auto it = parent.find(t);
++            if (it == parent.end()) {
++                parent[t] = t;
++                return t;
++            }
++            if (it->second == t) {
++                return t;
++            }
++            int r = find(it->second);
++            parent[t] = r;
++            return r;
++        };
++        auto unite = [&](int a, int b) { parent[find(a)] = find(b); };
++        std::unordered_set<int> pinned;
++        std::unordered_set<int> seenGroups;
++        for (const auto &entry : perTrack) {
++            find(entry.first);
++            for (const auto &item : entry.second) {
++                int id = item.second;
++                if (syncIgnore.count(id) > 0 || !timeline->m_groups->isInGroup(id)) {
++                    continue;
++                }
++                int root = timeline->m_groups->getRootId(id);
++                if (!seenGroups.insert(root).second) {
++                    continue;
++                }
++                for (int leaf : timeline->m_groups->getLeaves(root)) {
++                    if (syncIgnore.count(leaf) > 0 || (!timeline->isClip(leaf) && !timeline->isComposition(leaf))) {
++                        continue;
++                    }
++                    int ltid = timeline->getItemTrackId(leaf);
++                    if (ltid < 0) {
++                        continue;
++                    }
++                    unite(ltid, entry.first);
++                    if (items.count(leaf) == 0 || perTrack.count(ltid) == 0) {
++                        pinned.insert(ltid);
++                    }
++                }
++            }
++        }
++        std::unordered_map<int, int> rootShift;
++        for (const auto &entry : shifts) {
++            int r = find(entry.first);
++            auto it = rootShift.find(r);
++            rootShift[r] = it == rootShift.end() ? entry.second : qMax(it->second, entry.second);
++        }
++        for (int t : pinned) {
++            rootShift[find(t)] = 0;
++        }
++        for (auto &entry : shifts) {
++            int synced = rootShift[find(entry.first)];
++            if (synced != entry.second) {
++                if (syncLimited != nullptr) {
++                    *syncLimited = true;
++                }
++                entry.second = synced;
++            }
++        }
++    }
++    for (auto &entry : perTrack) {
++        auto &list = entry.second;
++        int shift = shifts[entry.first];
 +        if (shift == 0) {
 +            continue;
 +        }
@@ -1294,7 +1580,7 @@
 +}
 +
 +int TimelineFunctions::rippleDelete(const std::shared_ptr<TimelineItemModel> &timeline, const std::unordered_set<int> &items, bool moveGuides, Fun &undo,
-+                                    Fun &redo)
++                                    Fun &redo, bool *syncLimited)
 +{
 +    int start = -1;
 +    int end = -1;
@@ -1333,11 +1619,11 @@
 +    if (moveGuides) {
 +        timeline->getGuideModel()->rippleMarkers(end, delta, undo, redo);
 +    }
-+    return rippleMoveItems(timeline, following, delta, start, undo, redo) ? delta : INT_MIN;
++    return rippleMoveItems(timeline, following, delta, start, undo, redo, {}, syncLimited) ? delta : INT_MIN;
 +}
 +
 +bool TimelineFunctions::rippleResize(const std::shared_ptr<TimelineItemModel> &timeline, int itemId, int size, bool right, bool moveGuides, Fun &undo,
-+                                     Fun &redo)
++                                     Fun &redo, bool *syncLimited)
 +{
 +    if (!timeline->isClip(itemId)) {
 +        return false;
@@ -1409,6 +1695,11 @@
 +            }
 +        }
 +    }
++    // The group of the trimmed clip is the edit itself: its members do not link tracks in the synced ripple
++    std::unordered_set<int> trimmedGroup = {itemId};
++    if (timeline->m_groups->isInGroup(itemId)) {
++        trimmedGroup = timeline->m_groups->getLeaves(timeline->m_groups->getRootId(itemId));
++    }
 +    // What follows the edge (computed before any change), group members included
 +    std::unordered_set<int> following;
 +    for (const auto &track : timeline->m_allTracks) {
@@ -1477,10 +1768,10 @@
 +    } else if (!resizeParts() || !trimPushed()) {
 +        ok = false;
 +    } else if (right) {
-+        ok = rippleMoveItems(timeline, following, delta, -1, undo, redo) && moveGuidesBy(end, delta);
++        ok = rippleMoveItems(timeline, following, delta, -1, undo, redo, trimmedGroup, syncLimited) && moveGuidesBy(end, delta);
 +    } else {
 +        // Left edge: what starts after the clip start moves back, not before that start (clips reaching it align there)
-+        ok = rippleMoveItems(timeline, following, delta, start, undo, redo) && moveGuidesBy(start - delta, delta);
++        ok = rippleMoveItems(timeline, following, delta, start, undo, redo, trimmedGroup, syncLimited) && moveGuidesBy(start - delta, delta);
 +    }
 +    if (ok) {
 +        restoreRippleMixes(timeline, mixes, undo, redo);
@@ -1491,6 +1782,11 @@
 +bool TimelineFunctions::insertClipPushing(const std::shared_ptr<TimelineItemModel> &timeline, const QString &binId, int tid, int position, int duration,
 +                                          QVector<int> tracks, bool allTracks, bool moveGuides, int &id, Fun &undo, Fun &redo)
 +{
++    // Catavan (free track layout): the audio tracks are chosen once the position is known, from the video track alone
++    const int freeLayoutStreams = timeline->freeLayoutDropStreams(binId, tid);
++    if (freeLayoutStreams >= 0) {
++        tracks = {tid};
++    }
 +    if (!tracks.contains(tid)) {
 +        tracks << tid;
 +    }
@@ -1509,6 +1805,10 @@
 +        }
 +        pos = newPos;
 +    }
++    if (freeLayoutStreams > 0) {
++        // Audio tracks with a clip crossing pos are skipped (new ones are created), the others are pushed with the video
++        tracks << timeline->freeLayoutAudioTracks(tid, pos, duration, freeLayoutStreams, true, true, undo, redo);
++    }
 +    bool needRoom = false;
 +    for (int t : std::as_const(tracks)) {
 +        for (int item : timeline->getItemsInRange(t, pos, pos + duration)) {
@@ -1526,7 +1826,7 @@
  bool TimelineFunctions::requestItemCopy(const std::shared_ptr<TimelineItemModel> &timeline, int clipId, int trackId, int position)
  {
      Q_ASSERT(timeline->isClip(clipId) || timeline->isComposition(clipId));
-@@ -2660,7 +3138,7 @@
+@@ -2660,7 +3294,7 @@
  
          pos -= offset;
          double speed = prod.attribute(QStringLiteral("speed")).toDouble();
@@ -1537,7 +1837,16 @@
          }
 --- a/kdenlive-26.08.2/src/timeline2/view/timelinecontroller.h
 +++ b/kdenlive-26.08.2/src/timeline2/view/timelinecontroller.h
-@@ -320,6 +320,12 @@
+@@ -76,6 +76,8 @@
+     Q_PROPERTY(int trimmingMainClip READ trimmingMainClip NOTIFY trimmingMainClipChanged)
+     Q_PROPERTY(int multicamIn MEMBER multicamIn NOTIFY multicamInChanged)
+     Q_PROPERTY(int timecodeOffset MEMBER m_timecodeOffset NOTIFY timecodeOffsetChanged)
++    /** @brief Catavan: ids of the tracks created for the drop preview (shown as new tracks) */
++    Q_PROPERTY(QVariantList dropPreviewTrackIds READ dropPreviewTrackIds NOTIFY dropPreviewTracksChanged)
+ 
+ public:
+     TimelineController(QObject *parent);
+@@ -320,6 +322,12 @@
      /** @brief Ungroup selected items in timeline
       */
      Q_INVOKABLE void unGroupSelection(int cid = -1);
@@ -1550,7 +1859,7 @@
      /** @brief Ask for edit marker dialog
       */
      Q_INVOKABLE void editMarker(int cid = -1, int position = -1);
-@@ -475,7 +481,8 @@
+@@ -475,7 +483,8 @@
      Q_INVOKABLE void cutAllClipsUnderCursor(int position = -1);
      /** @brief Request a spacer operation
       */
@@ -1560,7 +1869,7 @@
      /** @brief Returns the minimum available position for a spacer operation
       */
      Q_INVOKABLE int spacerMinPos() const;
-@@ -486,6 +493,12 @@
+@@ -486,6 +495,12 @@
      /** @brief Move a list of guides from a given offset
       */
      Q_INVOKABLE void spacerMoveGuides(const QVector<int> &ids, int offset);
@@ -1573,7 +1882,7 @@
      /** @brief Get the position of the first marker in the list
       */
      Q_INVOKABLE int getGuidePosition(int ids);
-@@ -530,6 +543,9 @@
+@@ -530,6 +545,9 @@
      Q_INVOKABLE void urlDropped(QStringList droppedFile, int frame, int tid);
  
      Q_INVOKABLE bool endFakeMove(int clipId, int position, bool updateView, bool logUndo, bool invalidateTimeline);
@@ -1583,7 +1892,7 @@
      Q_INVOKABLE int getItemMovingTrack(int itemId) const;
      bool endFakeGroupMove(int clipId, int groupId, int delta_track, int delta_pos, bool updateView, bool logUndo);
      bool endFakeGroupMove(int clipId, int groupId, int delta_track, int delta_pos, bool updateView, bool finalMove, Fun &undo, Fun &redo);
-@@ -634,6 +650,37 @@
+@@ -634,6 +652,52 @@
      Q_INVOKABLE void requestEndTrimmingMode();
      Q_INVOKABLE void slipPosChanged(int offset);
      Q_INVOKABLE void ripplePosChanged(int pos, bool right);
@@ -1609,6 +1918,21 @@
 +     *  A drop inside a clip places the new clip after it. The following items move by the clip duration, on the
 +     *  tracks of the new clip, or on all tracks with Auto Ripple. Returns the new clip id, or -1 */
 +    Q_INVOKABLE int insertDroppedClipPushing(int previewId, const QString &binId, int tid, int position);
++    /** @brief Catavan (free track layout): drag preview of a bin clip dropped on tid. The audio tracks the drop would create are
++     *  created for real (outside the undo stack), so the preview shows the final layout. insertPos: where the preview clip goes
++     *  (the end of the timeline for a fake move), planFrame: the frame under the mouse. Returns the preview clip id, or -1 */
++    Q_INVOKABLE int insertDropPreview(int tid, int insertPos, int planFrame, const QString &binId, bool pushing);
++    /** @brief Catavan: true when the drop at planFrame on tid would use other audio tracks than the current preview */
++    Q_INVOKABLE bool dropPreviewNeedsRebuild(int tid, int planFrame, bool pushing);
++    /** @brief Catavan: removes the tracks created for the drop preview (and what is left on them) */
++    Q_INVOKABLE void clearDropPreviewTracks();
++    /** @brief Catavan: true if tid was created for the drop preview */
++    Q_INVOKABLE bool isDropPreviewTrack(int tid) const;
++    QVariantList dropPreviewTrackIds() const;
++    /** @brief Catavan (free track layout): the track an audio/video clip dragged over tid is dropped on. Over an audio
++     *  track it is the video track above its audio block, as if dropped there (video and all its audio kept
++     *  together); otherwise tid */
++    Q_INVOKABLE int freeLayoutDropTrack(const QString &binId, int tid) const;
 +    /** @brief Catavan (Auto Ripple): trim preview while dragging a clip edge, returns the new clip duration or -1 */
 +    Q_INVOKABLE int rippleTrimPreview(int clipId, int size, bool right);
 +    /** @brief Catavan (Auto Ripple): end of the edge drag, restore the preview and apply the final trim with undo */
@@ -1621,13 +1945,20 @@
  
      /** @brief @todo TODO */
      Q_INVOKABLE int requestItemRippleResize(int itemId, int size, bool right, bool logUndo = true, int snapDistance = -1, bool allowSingleResize = false);
-@@ -822,6 +869,13 @@
+@@ -822,6 +886,20 @@
      int timelineMouseOffset() { return m_timelineMouseOffset; };
  
  private:
 +    /** @brief Catavan: undo of the ripple trim preview in progress (see rippleTrimPreview) */
 +    Fun m_rippleTrimUndo{[]() { return true; }};
 +    int m_rippleTrimClip{-1};
++    /** @brief Catavan: drop preview with temporary audio tracks (insertDropPreview) */
++    int m_dropPreviewId{-1};
++    int m_dropPreviewVideoTrack{-1};
++    QList<int> m_dropPreviewTracks;
++    QList<int> m_dropPreviewPlan;
++    int m_dropPreviewMissing{0};
++    Fun m_dropPreviewUndo = []() { return true; };
 +    /** @brief Catavan (ungroupSelectedOnly): the items clicked to make a selection (see setClickedItem), and that
 +     *  selection: they only count while the current selection is still the same */
 +    std::unordered_set<int> m_clickedItems;
@@ -1635,8 +1966,12 @@
      int m_duration;
      QQuickItem *m_root;
      KActionCollection *m_actionCollection;
-@@ -849,6 +903,8 @@
-     QAction *m_disablePreview;
+@@ -846,9 +924,11 @@
+     QPoint m_zone;
+     int m_activeTrack;
+     double m_scale;
+-    QAction *m_disablePreview;
++    QAction *m_disablePreview{nullptr};
      std::shared_ptr<AudioCorrelation> m_audioCorrelator;
      QMutex m_metaMutex;
 +    /** @brief Catavan: regions crossing the Auto Ripple drag point, {marker id: duration in frames before the drag} */
@@ -1644,6 +1979,15 @@
      bool m_ready;
      std::vector<int> m_activeSnaps;
      int m_snapStackIndex;
+@@ -869,6 +949,8 @@
+ 
+ Q_SIGNALS:
+     void audioZoomTextChanged();
++    /** @brief Catavan: the tracks created for the drop preview changed */
++    void dropPreviewTracksChanged();
+     void selectionChanged();
+     void selectedMixChanged();
+     void frameFormatChanged();
 --- a/kdenlive-26.08.2/src/timeline2/view/timelinecontroller.cpp
 +++ b/kdenlive-26.08.2/src/timeline2/view/timelinecontroller.cpp
 @@ -28,6 +28,7 @@
@@ -1662,7 +2006,23 @@
  
  #include <memory>
  
-@@ -746,6 +748,9 @@
+@@ -73,9 +75,12 @@
+     , m_effectZone({0, 0})
+     , m_autotrackHeight(KdenliveSettings::autotrackheight())
+ {
+-    m_disablePreview = pCore->currentDoc()->getAction(QStringLiteral("disable_preview"));
+-    connect(m_disablePreview, &QAction::triggered, this, &TimelineController::disablePreview);
+-    m_disablePreview->setEnabled(false);
++    // Catavan: no window in the tests that drive the controller
++    if (pCore->window()) {
++        m_disablePreview = pCore->currentDoc()->getAction(QStringLiteral("disable_preview"));
++        connect(m_disablePreview, &QAction::triggered, this, &TimelineController::disablePreview);
++        m_disablePreview->setEnabled(false);
++    }
+     connect(pCore.get(), &Core::autoScrollChanged, this, &TimelineController::autoScrollChanged);
+     connect(pCore.get(), &Core::refreshActiveGuides, this, [this]() { m_activeSnaps.clear(); });
+     connect(pCore.get(), &Core::autoTrackHeight, this, [this](bool enable) {
+@@ -746,6 +751,9 @@
          pCore->displayMessage(i18n("Cannot perform operation while dragging in timeline"), ErrorMessage);
          return;
      }
@@ -1672,7 +2032,25 @@
      auto sel = m_model->getCurrentSelection();
      // Check if we are operating on a locked track
      std::unordered_set<int> trackIds;
-@@ -1240,6 +1245,34 @@
+@@ -1037,7 +1045,7 @@
+     if (!m_model->isTrack(tid) || m_model->isSubtitleTrack(tid)) {
+         return false;
+     }
+-    return m_model->getNextTrackId(tid) != tid;
++    return m_model->getMoveTrackTarget(tid, true) != tid;
+ }
+ 
+ bool TimelineController::canMoveTrackDown(int tid) const
+@@ -1048,7 +1056,7 @@
+     if (!m_model->isTrack(tid) || m_model->isSubtitleTrack(tid)) {
+         return false;
+     }
+-    return m_model->getPreviousTrackId(tid) != tid;
++    return m_model->getMoveTrackTarget(tid, false) != tid;
+ }
+ 
+ bool TimelineController::moveTrackUp(int tid)
+@@ -1240,6 +1248,34 @@
          return;
      }
      auto ids = m_model->getCurrentSelection();
@@ -1707,7 +2085,7 @@
      // ask to unselect if needed
      m_model->requestClearSelection();
      if (cid > -1) {
-@@ -1250,6 +1283,36 @@
+@@ -1250,6 +1286,36 @@
      }
  }
  
@@ -1744,7 +2122,7 @@
  bool TimelineController::trimmingActive()
  {
      ToolType::ProjectTool tool = pCore->activeTool();
-@@ -1801,6 +1864,10 @@
+@@ -1801,6 +1867,10 @@
  
  bool TimelineController::moveGuidesInRange(int start, int end, int offset, Fun &undo, Fun &redo)
  {
@@ -1755,7 +2133,7 @@
      GenTime fromPos(start, pCore->getCurrentFps());
      GenTime toPos(start + offset, pCore->getCurrentFps());
      QList<CommentedTime> guides = m_model->getGuideModel()->getMarkersInRange(start, end);
-@@ -2246,6 +2313,173 @@
+@@ -2246,6 +2316,308 @@
      }
  }
  
@@ -1787,13 +2165,17 @@
 +    }
 +    Fun undo = []() { return true; };
 +    Fun redo = []() { return true; };
-+    int moved = TimelineFunctions::rippleDelete(m_model, sel, KdenliveSettings::autoRippleMarkers(), undo, redo);
++    bool syncLimited = false;
++    int moved = TimelineFunctions::rippleDelete(m_model, sel, KdenliveSettings::autoRippleMarkers(), undo, redo, &syncLimited);
 +    if (moved == INT_MIN) {
 +        undo();
 +        pCore->displayMessage(i18n("Cannot delete the selection"), ErrorMessage, 500);
 +        return true;
 +    }
 +    pCore->pushUndo(undo, redo, i18n("Ripple delete"));
++    if (syncLimited) {
++        pCore->displayMessage(i18nc("@info:status Catavan", "Ripple limited to keep the grouped clips in sync"), InformationMessage, 2000);
++    }
 +    return true;
 +}
 +
@@ -1817,6 +2199,7 @@
 +        }
 +    }
 +    m_model->requestItemDeletion(previewId, false);
++    clearDropPreviewTracks();
 +    Fun undo = []() { return true; };
 +    Fun redo = []() { return true; };
 +    const bool ripple = autoRippleActive();
@@ -1829,6 +2212,119 @@
 +    }
 +    pCore->pushUndo(undo, redo, i18n("Insert clip"));
 +    return id;
++}
++
++int TimelineController::insertDropPreview(int tid, int insertPos, int planFrame, const QString &binId, bool pushing)
++{
++    clearDropPreviewTracks();
++    const int streams = m_model->isTrack(tid) ? m_model->freeLayoutDropStreams(binId, tid) : -1;
++    if (streams <= 0) {
++        // Not a free layout drop of an audio/video clip: the usual preview
++        return insertClip(tid, insertPos, binId, false, true, false);
++    }
++    const int playtime = m_model->freeLayoutDropPlaytime(binId);
++    const int position = pushing ? m_model->freeLayoutPushPosition(tid, planFrame) : qMax(0, planFrame);
++    int insertTrackPos = 0;
++    const QList<int> plan = m_model->freeLayoutPlan(tid, position, playtime, streams, pushing, insertTrackPos);
++    // The tracks the drop would create, created now (outside the undo stack) so the preview shows them
++    Fun undo = []() { return true; };
++    Fun redo = []() { return true; };
++    const QList<int> tracks = m_model->freeLayoutAudioTracks(tid, position, playtime, streams, pushing, true, undo, redo);
++    m_dropPreviewUndo = undo;
++    for (int t : tracks) {
++        if (!plan.contains(t)) {
++            m_dropPreviewTracks << t;
++        }
++    }
++    if (!m_dropPreviewTracks.isEmpty()) {
++        Q_EMIT dropPreviewTracksChanged();
++    }
++    m_dropPreviewPlan = plan;
++    m_dropPreviewMissing = streams - int(plan.count());
++    m_dropPreviewVideoTrack = tid;
++    m_model->setForcedFreeLayoutTracks(tracks);
++    const int id = insertClip(tid, insertPos, binId, false, true, false);
++    m_model->setForcedFreeLayoutTracks({});
++    if (id == -1) {
++        clearDropPreviewTracks();
++        return -1;
++    }
++    m_dropPreviewId = id;
++    return id;
++}
++
++bool TimelineController::dropPreviewNeedsRebuild(int tid, int planFrame, bool pushing)
++{
++    if (m_dropPreviewVideoTrack == -1 || tid != m_dropPreviewVideoTrack || !m_model->isClip(m_dropPreviewId)) {
++        return false;
++    }
++    const int streams = m_dropPreviewMissing + int(m_dropPreviewPlan.count());
++    const int playtime = m_model->getClipPlaytime(m_dropPreviewId);
++    // The preview's own clips and tracks are not in the way
++    const std::unordered_set<int> ignored = m_model->getGroupElements(m_dropPreviewId);
++    const int position = pushing ? m_model->freeLayoutPushPosition(tid, planFrame, ignored) : qMax(0, planFrame);
++    int insertTrackPos = 0;
++    const QList<int> plan = m_model->freeLayoutPlan(tid, position, playtime, streams, pushing, insertTrackPos, ignored, m_dropPreviewTracks);
++    return plan != m_dropPreviewPlan;
++}
++
++void TimelineController::clearDropPreviewTracks()
++{
++    if (!m_dropPreviewTracks.isEmpty()) {
++        // Normally the preview was deleted first; remove what may be left on the tracks before removing them
++        for (int t : std::as_const(m_dropPreviewTracks)) {
++            if (!m_model->isTrack(t)) {
++                continue;
++            }
++            for (int cid : m_model->getItemsInRange(t, 0, -1, false)) {
++                if (m_model->isClip(cid)) {
++                    m_model->requestItemDeletion(cid, false);
++                }
++            }
++        }
++        m_dropPreviewUndo();
++    }
++    m_dropPreviewUndo = []() { return true; };
++    const bool hadTracks = !m_dropPreviewTracks.isEmpty();
++    m_dropPreviewTracks.clear();
++    if (hadTracks) {
++        Q_EMIT dropPreviewTracksChanged();
++    }
++    m_dropPreviewPlan.clear();
++    m_dropPreviewMissing = 0;
++    m_dropPreviewVideoTrack = -1;
++    m_dropPreviewId = -1;
++}
++
++bool TimelineController::isDropPreviewTrack(int tid) const
++{
++    return m_dropPreviewTracks.contains(tid);
++}
++
++QVariantList TimelineController::dropPreviewTrackIds() const
++{
++    QVariantList ids;
++    for (int t : m_dropPreviewTracks) {
++        ids << t;
++    }
++    return ids;
++}
++
++int TimelineController::freeLayoutDropTrack(const QString &binId, int tid) const
++{
++    if (!KdenliveSettings::freeTrackLayout() || !m_model->isTrack(tid) || !m_model->isAudioTrack(tid) || binId.contains(QLatin1Char(';'))) {
++        return tid;
++    }
++    // The video track above the audio block (positions grow upwards)
++    for (int pos = m_model->getTrackPosition(tid) + 1; pos < m_model->getTracksCount(); ++pos) {
++        const int t = m_model->getTrackIndexFromPosition(pos);
++        if (!m_model->isAudioTrack(t)) {
++            // Only an audio/video clip moves there (audio-only drops stay on the audio track)
++            return m_model->freeLayoutDropStreams(binId, t) > 0 ? t : tid;
++        }
++    }
++    // No video track above: as upstream
++    return tid;
 +}
 +
 +int TimelineController::rippleTrimPreview(int clipId, int size, bool right)
@@ -1864,8 +2360,12 @@
 +    m_rippleTrimClip = -1;
 +    Fun undo = []() { return true; };
 +    Fun redo = []() { return true; };
-+    if (TimelineFunctions::rippleResize(m_model, clipId, finalSize, right, KdenliveSettings::autoRippleMarkers(), undo, redo)) {
++    bool syncLimited = false;
++    if (TimelineFunctions::rippleResize(m_model, clipId, finalSize, right, KdenliveSettings::autoRippleMarkers(), undo, redo, &syncLimited)) {
 +        pCore->pushUndo(undo, redo, i18n("Ripple trim"));
++        if (syncLimited) {
++            pCore->displayMessage(i18nc("@info:status Catavan", "Ripple limited to keep the grouped clips in sync"), InformationMessage, 2000);
++        }
 +    } else {
 +        undo();
 +        pCore->displayMessage(i18n("Cannot resize the clip"), ErrorMessage, 500);
@@ -1874,12 +2374,21 @@
 +
 +void TimelineController::restoreItemsData(const QVariantList &data, bool right)
 +{
++    QVector<int> tracks;
 +    for (int i = 0; i + 2 < data.size(); i += 3) {
 +        int id = data.at(i).toInt();
 +        int duration = data.at(i + 2).toInt();
 +        if (m_model->isItem(id) && m_model->getItemPlaytime(id) != duration) {
 +            m_model->requestItemResize(id, duration, right, false, -1, true);
++            int tid = m_model->getItemTrackId(id);
++            if (m_model->isTrack(tid) && !tracks.contains(tid)) {
++                tracks << tid;
++            }
 +        }
++    }
++    // The transitions of the mixes come back with their clips
++    for (int tid : std::as_const(tracks)) {
++        m_model->getTrackById_const(tid)->syncronizeMixes(false);
 +    }
 +}
 +
@@ -1890,8 +2399,12 @@
 +    }
 +    Fun undo = []() { return true; };
 +    Fun redo = []() { return true; };
-+    if (TimelineFunctions::rippleResize(m_model, clipId, size, right, KdenliveSettings::autoRippleMarkers(), undo, redo)) {
++    bool syncLimited = false;
++    if (TimelineFunctions::rippleResize(m_model, clipId, size, right, KdenliveSettings::autoRippleMarkers(), undo, redo, &syncLimited)) {
 +        pCore->pushUndo(undo, redo, i18n("Ripple trim"));
++        if (syncLimited) {
++            pCore->displayMessage(i18nc("@info:status Catavan", "Ripple limited to keep the grouped clips in sync"), InformationMessage, 2000);
++        }
 +    } else {
 +        undo();
 +        pCore->displayMessage(i18n("Cannot resize the clip"), ErrorMessage, 500);
@@ -1929,7 +2442,7 @@
  void TimelineController::cutAllClipsUnderCursor(int position)
  {
      if (position == -1) {
-@@ -2255,10 +2489,10 @@
+@@ -2255,10 +2627,10 @@
      TimelineFunctions::requestClipCutAll(m_model, position);
  }
  
@@ -1942,7 +2455,7 @@
      int itemId = spacerOp.first;
      return itemId;
  }
-@@ -2278,6 +2512,31 @@
+@@ -2278,6 +2650,31 @@
      m_model->getGuideModel()->moveMarkersWithoutUndo(ids, offset);
  }
  
@@ -1974,7 +2487,7 @@
  QVector<int> TimelineController::spacerSelection(int startFrame)
  {
      return m_model->getGuideModel()->getMarkersIdInRange(startFrame, -1);
-@@ -2299,7 +2558,8 @@
+@@ -2299,7 +2696,8 @@
          // Move guides back to original position
          m_model->getGuideModel()->moveMarkersWithoutUndo(selectedGuides, startPosition - endPosition, false);
      }
@@ -1984,7 +2497,7 @@
      return result;
  }
  
-@@ -2637,6 +2897,37 @@
+@@ -2637,6 +3035,37 @@
      pCore->monitorManager()->projectMonitor()->slotTrimmingPos(pos + 1, delta, right ? mainClip->getIn() : pos, right ? pos : mainClip->getOut());
  }
  
@@ -2022,7 +2535,7 @@
  bool TimelineController::slipProcessSelection(int mainClipId, bool addToSelection)
  {
      std::unordered_set<int> sel = m_model->getCurrentSelection();
-@@ -3239,7 +3530,7 @@
+@@ -3239,7 +3668,7 @@
      }
  
      bool isSingleOrPartnerClip = false;
@@ -2031,7 +2544,7 @@
      int duration = 0;
      if (sel.size() > 2) {
          speed = 100.;
-@@ -3258,7 +3549,7 @@
+@@ -3258,7 +3687,7 @@
          }
          if (isSingleOrPartnerClip) {
              duration = m_model->getItemPlaytime(mainClipId);
@@ -2040,7 +2553,7 @@
              // single or partner clip selected and speed is provided by argument, if not provided get it from mainClip
              if (!qFuzzyCompare(speed, -1)) {
                  qDebug() << "Requesting speed " << speed << " for clip " << mainClipId;
-@@ -3283,7 +3574,7 @@
+@@ -3283,7 +3712,7 @@
      double firstSpeed = 0.;
      int firstOriginalDuration = 0;
      int firstDuration = 0;
@@ -2049,7 +2562,7 @@
      bool isCommonSpeed = true;
      bool isCommonPitchCompensate = true;
      bool isCommonOriginalDuration = true;
-@@ -3291,7 +3582,7 @@
+@@ -3291,7 +3720,7 @@
      for (int cid : sel) {
          double clipDuration = m_model->getItemPlaytime(cid);
          double clipSpeed = 100. * m_model->getClipSpeed(cid);
@@ -2058,7 +2571,7 @@
          int clipOriginalDuration = int(clipDuration * qAbs(clipSpeed) / 100.0);
          if (!haveFirstClipStats) {
              firstSpeed = clipSpeed;
-@@ -4805,7 +5096,36 @@
+@@ -4805,7 +5234,36 @@
  
  bool TimelineController::endFakeMove(int clipId, int position, bool updateView, bool logUndo, bool invalidateTimeline)
  {
@@ -2096,7 +2609,7 @@
      int subLayer = -1;
      if (m_model->isSubTitle(clipId)) {
          subLayer = m_model->getSubtitleLayer(clipId);
-@@ -4957,11 +5277,13 @@
+@@ -4957,11 +5415,13 @@
      int audio_delta, video_delta;
      audio_delta = video_delta = delta_track;
      int master_trackId = m_model->getItemTrackId(clipId);
@@ -2112,6 +2625,49 @@
      }
      int min = -1;
      int max = -1;
+@@ -5077,15 +5537,24 @@
+         }
+     }
+ 
++    // Catavan (groupTracksIndependent): the clips that keep their track take their mixes along, even when others change track
++    std::vector<int> sameTrackIds;
++    for (int t : affected_trackIds) {
++        if (delta_track == 0 || (m_model->getTrackById_const(t)->isAudioTrack() ? audio_delta : video_delta) == 0) {
++            sameTrackIds.push_back(t);
++        }
++    }
++    Fun sync_mix = [this, sameTrackIds, finalMove]() {
++        for (int t : sameTrackIds) {
++            m_model->getTrackById_const(t)->syncronizeMixes(finalMove);
++        }
++        return true;
++    };
++    sync_mix();
++    PUSH_LAMBDA(sync_mix, redo);
++    // Catavan: the undo too, this runs in the Normal mode with overlapCrossfade (a mix inside the group stayed behind)
++    PUSH_LAMBDA(sync_mix, undo);
+     if (delta_track == 0) {
+-        Fun sync_mix = [this, affected_trackIds, finalMove]() {
+-            for (int t : affected_trackIds) {
+-                m_model->getTrackById_const(t)->syncronizeMixes(finalMove);
+-            }
+-            return true;
+-        };
+-        sync_mix();
+-        PUSH_LAMBDA(sync_mix, redo);
+         return true;
+     }
+     for (int item : sorted_clips) {
+@@ -5094,6 +5563,9 @@
+         }
+         int trackId = new_track_ids[item];
+         int previous_track = old_track_ids[item];
++        if (trackId == previous_track) {
++            continue;
++        }
+         MixInfo mixData = mixInfoToMove[item];
+         std::pair<int, int> mixTracks = mixTracksToMove[item];
+         std::pair<QString, QVector<QPair<QString, QVariant>>> mixParams = mixToMove[item];
 --- a/kdenlive-26.08.2/src/timeline2/view/qml/Timeline.qml
 +++ b/kdenlive-26.08.2/src/timeline2/view/qml/Timeline.qml
 @@ -11,6 +11,7 @@
@@ -2181,7 +2737,13 @@
      function getItemAtPos(tk, posx, compositionWanted) {
          var track = Logic.getTrackById(tk)
          if (track == undefined || track.children == undefined) {
-@@ -531,12 +561,29 @@
+@@ -528,15 +558,35 @@
+     readonly property int minHeaderWidth: 6 * collapsedHeight
+     readonly property bool autoTrackHeight: root.timeline.autotrackHeight
+     readonly property color selectedTrackColor: Qt.rgba(activePalette.highlight.r, activePalette.highlight.g, activePalette.highlight.b, 0.2)
++    // Catavan: tracks created for the drop preview (grey)
++    readonly property color newTrackTint: Qt.rgba(0.6, 0.6, 0.6, 0.35)
++    readonly property color newTrackColor: Qt.tint(getTrackColor(true, false), newTrackTint)
      readonly property color frameColor: Qt.rgba(activePalette.shadow.r, activePalette.shadow.g, activePalette.shadow.b, 0.5)
      property int headerWidth: Math.max(minHeaderWidth, root.timeline.headerWidth())
      property bool blockAutoScroll: false
@@ -2211,7 +2773,7 @@
      property int clipBeingDroppedId: -1
      property string clipBeingDroppedData
      property int droppedPosition: -1
-@@ -545,6 +592,120 @@
+@@ -545,6 +595,150 @@
      property int clipBeingMovedId: -1
      property int consumerPosition: proxy ? proxy.position : -1
      property int spacerGroup: -1
@@ -2327,12 +2889,42 @@
 +    }
 +    /** Catavan (overlapCrossfade): the Auto Ripple drag may overlap the clips before it, with crossfades */
 +    property bool rippleCrossfade: false
-+    /** Catavan (overlapCrossfade): crossfades of the clip being dragged, {trackId, start, length} */
++    /** Catavan (overlapCrossfade): crossfades of the clip being dragged, {trackId, start, length}, and what is left of
++     *  its mixes with clips that stay, {mixClip, trackId, mixFirst, firstTrackId, length} (drawn by the mix indicator of
++     *  mixClip, the thumbnails of mixFirst stop there) */
 +    property var crossfadePreviews: []
++    /** Catavan (overlapCrossfade): clip items whose mix indicator follows the drag */
++    property var crossfadePreviewMixes: []
++    onCrossfadePreviewsChanged: {
++        let drawn = []
++        for (let i = 0; i < root.crossfadePreviews.length; i++) {
++            let data = root.crossfadePreviews[i]
++            if (data.mixClip === undefined) {
++                continue
++            }
++            let mixItem = root.getClipItemById(data.trackId, data.mixClip)
++            if (mixItem) {
++                mixItem.previewMix(data.length)
++                drawn.push(mixItem)
++            }
++            let firstItem = root.getClipItemById(data.firstTrackId, data.mixFirst)
++            if (firstItem) {
++                firstItem.previewMixEnd(data.length)
++                drawn.push(firstItem)
++            }
++        }
++        for (let i = 0; i < root.crossfadePreviewMixes.length; i++) {
++            if (drawn.indexOf(root.crossfadePreviewMixes[i]) < 0) {
++                root.crossfadePreviewMixes[i].previewMix(-1)
++                root.crossfadePreviewMixes[i].previewMixEnd(-1)
++            }
++        }
++        root.crossfadePreviewMixes = drawn
++    }
      property int spacerTrack: -1
      property int spacerFrame: -1
      property int finalSpacerFrame: -1
-@@ -627,7 +788,9 @@
+@@ -627,7 +821,9 @@
          } else if (root.zoomOnBar) {
              root.zoomOnBar = false
          } else {
@@ -2343,7 +2935,7 @@
          }
          ruler.adjustStepSize()
          if (dragProxy.draggedItem > -1 && dragProxy.masterObject) {
-@@ -638,7 +801,7 @@
+@@ -638,7 +834,7 @@
      }
  
      onConsumerPositionChanged: {
@@ -2352,20 +2944,63 @@
              if (K.KdenliveSettings.centeredplayhead) {
                  scrollView.contentX = Math.max(0, root.consumerPosition * root.timeScale - (scrollView.width / 2))
              } else if (root.timeline.autoScroll) {
-@@ -884,10 +1047,10 @@
+@@ -831,7 +1027,7 @@
+         property string lastDragUuid
+         property var lastDragPos
+         /** @brief local helper function to handle the insertion of multiple dragged items */
+-        function insertAndMaybeGroup(track, frame, droppedData) {
++        function insertAndMaybeGroup(track, frame, droppedData, planFrame) {
+             var binIds = droppedData.split(";")
+             if (binIds.length === 0) {
+                 return -1
+@@ -839,7 +1035,9 @@
+ 
+             var id = -1
+             if (binIds.length === 1) {
+-                id = root.timeline.insertClip(root.timeline.activeTrack, frame, root.clipBeingDroppedData, false, true, false)
++                // Catavan: with the free track layout the preview also creates (temporarily) the audio tracks the drop needs,
++                // computed at the frame under the mouse (planFrame)
++                id = root.timeline.insertDropPreview(root.timeline.activeTrack, frame, planFrame === undefined ? frame : planFrame, root.clipBeingDroppedData, root.dropPushes())
+             } else {
+                 var ids = root.timeline.insertClips(root.timeline.activeTrack, frame, binIds, false, true)
+ 
+@@ -875,20 +1073,30 @@
+                 var track = Logic.getTrackIndexFromPos(drag.y + voffset + scrollView.contentY - yOffset)
+                 if (track >= 0  && track < tracksRepeater.count) {
+                     var targetTrack = (tracksRepeater.itemAt(track) as Track).trackInternalId
++                    if (root.lastDropTrack > -1 && root.timeline.isDropPreviewTrack(targetTrack)) {
++                        // Catavan: over an audio track created for the preview, keep the drop on its video track
++                        targetTrack = root.lastDropTrack
++                    } else {
++                        // Catavan (free track layout): over an audio track, an audio/video clip goes to the video
++                        // track above it, as if dropped there
++                        targetTrack = root.timeline.freeLayoutDropTrack(root.clipBeingDroppedData, targetTrack)
++                    }
+                     var frame = Math.floor((drag.x + scrollView.contentX + offset) / root.timeScale)
+                     // If the target track changed, recreate the preview clips so that audio mirrors
+                     // are correctly assigned for the new target track (e.g. when the new track has
+                     // no existing mirror audio track and one would need to be created on drop).
+-                    if (targetTrack !== root.lastDropTrack) {
++                    // Catavan: also recreated when the audio tracks the drop would use change at this frame
++                    if (targetTrack !== root.lastDropTrack || root.timeline.dropPreviewNeedsRebuild(targetTrack, frame, root.dropPushes())) {
+                         root.controller.requestItemDeletion(root.clipBeingDroppedId, false)
++                        root.timeline.clearDropPreviewTracks()
                          root.clipBeingDroppedId = -1
                          root.timeline.activeTrack = targetTrack
  
 -                        if (root.controller.normalEdit()) {
+-                            root.clipBeingDroppedId = insertAndMaybeGroup(targetTrack, frame, root.clipBeingDroppedData)
 +                        if (!root.dropUsesFakeMove()) {
-                             root.clipBeingDroppedId = insertAndMaybeGroup(targetTrack, frame, root.clipBeingDroppedData)
++                            root.clipBeingDroppedId = insertAndMaybeGroup(targetTrack, frame, root.clipBeingDroppedData, frame)
                          } else {
 -                            // insert/overwrite mode: insert at end of timeline, then let suggestClipMove position it
+-                            root.clipBeingDroppedId = insertAndMaybeGroup(targetTrack, root.timeline.fullDuration, root.clipBeingDroppedData)
 +                            // insert/overwrite mode (or Catavan pushing drop): insert at end of timeline, then let suggestClipMove position it
-                             root.clipBeingDroppedId = insertAndMaybeGroup(targetTrack, root.timeline.fullDuration, root.clipBeingDroppedData)
++                            root.clipBeingDroppedId = insertAndMaybeGroup(targetTrack, root.timeline.fullDuration, root.clipBeingDroppedData, frame)
                          }
                          root.lastDropTrack = targetTrack
-@@ -922,11 +1085,11 @@
+                         if (root.clipBeingDroppedId == -1) {
+@@ -922,11 +1130,11 @@
                      else {
                          bubbleHelp.hide()
                      }
@@ -2379,7 +3014,7 @@
                          root.controller.requestFakeClipMove(root.clipBeingDroppedId, fakeTrack, fakeFrame, true, false, false)
                      }
                      root.continuousScrolling(drag.x + scrollView.contentX, drag.y + scrollView.contentY, upMove)
-@@ -947,10 +1110,21 @@
+@@ -947,15 +1155,27 @@
                  root.clearDropData()
                  var frame = root.controller.getClipPosition(cid)
                  var track = root.controller.getClipTrackId(cid)
@@ -2402,25 +3037,44 @@
                  /* We simulate insertion at the final position so that stored undo has correct value
                   * NOTE: even if dropping multiple clips, requesting the deletion of the first one is
                   * enough as internally it will request the group deletion
-@@ -1005,7 +1179,7 @@
+                  */
+                 root.controller.requestItemDeletion(cid, false)
++                root.timeline.clearDropPreviewTracks()
+ 
+                 var binIds = root.clipBeingDroppedData.split(";")
+                 if (binIds.length == 1) {
+@@ -1003,10 +1223,11 @@
+                 if (track >= 0  && track < tracksRepeater.count) {
+                     var frame = Math.round((drag.x + scrollView.contentX) / root.timeScale)
                      root.droppedPosition = frame
-                     root.timeline.activeTrack = (tracksRepeater.itemAt(track) as Track).trackInternalId
+-                    root.timeline.activeTrack = (tracksRepeater.itemAt(track) as Track).trackInternalId
++                    // Catavan: freeLayoutDropTrack, see moveDrop
++                    root.timeline.activeTrack = root.timeline.freeLayoutDropTrack(root.clipBeingDroppedData, (tracksRepeater.itemAt(track) as Track).trackInternalId)
                      root.lastDropTrack = root.timeline.activeTrack
 -                    if (root.controller.normalEdit()) {
+-                        root.clipBeingDroppedId = insertAndMaybeGroup(root.timeline.activeTrack, frame, root.clipBeingDroppedData)
 +                    if (!root.dropUsesFakeMove()) {
-                         root.clipBeingDroppedId = insertAndMaybeGroup(root.timeline.activeTrack, frame, root.clipBeingDroppedData)
++                        root.clipBeingDroppedId = insertAndMaybeGroup(root.timeline.activeTrack, frame, root.clipBeingDroppedData, frame)
                          if (root.clipBeingDroppedId > -1) {
                              drag.accepted=true
-@@ -1017,7 +1191,7 @@
+                         }
+@@ -1015,9 +1236,9 @@
+                         }
+                     } else {
                          // we want insert/overwrite mode, make a fake insert at end of timeline, then move to position
-                         root.clipBeingDroppedId = insertAndMaybeGroup(root.timeline.activeTrack, root.timeline.fullDuration, root.clipBeingDroppedData)
+-                        root.clipBeingDroppedId = insertAndMaybeGroup(root.timeline.activeTrack, root.timeline.fullDuration, root.clipBeingDroppedData)
++                        root.clipBeingDroppedId = insertAndMaybeGroup(root.timeline.activeTrack, root.timeline.fullDuration, root.clipBeingDroppedData, frame)
                          if (root.clipBeingDroppedId > -1) {
 -                            var moveData = root.controller.suggestClipMove(root.clipBeingDroppedId, root.timeline.activeTrack, frame, root.consumerPosition, root.snapping)
 +                            var moveData = root.controller.suggestClipMove(root.clipBeingDroppedId, root.timeline.activeTrack, frame, root.consumerPosition, root.snapping, true, root.dropPushes())
                              fakeFrame = moveData[0]
                              fakeTrack = moveData[1]
                              drag.accepted=true
-@@ -1042,7 +1216,7 @@
+@@ -1039,10 +1260,11 @@
+             if (root.clipBeingDroppedId != -1 && (lastDragPos.y < lastDragPos.x || (clipDropArea.height - lastDragPos.y < lastDragPos.x))) {
+                 // If we exit on top or bottom, remove clip
+                 root.controller.requestItemDeletion(root.clipBeingDroppedId, false)
++                root.timeline.clearDropPreviewTracks()
                  root.clearDropData()
              } else if (root.clipBeingDroppedId > -1 && fakeTrack > -1) {
                  // Clip is dropped
@@ -2429,7 +3083,29 @@
                  fakeFrame = moveData[0]
                  fakeTrack = moveData[1]
                  root.timeline.activeTrack = fakeTrack
-@@ -1356,6 +1530,9 @@
+@@ -1078,10 +1300,10 @@
+                             root.timeline.activeTrack = targetTrack
+                             if (root.controller.normalEdit()) {
+                                 root.clipBeingDroppedId = insertAndMaybeGroup(targetTrack, frame,
+-                                                                     drag.getDataAsString('text/producerslist'), false, true)
++                                                                     drag.getDataAsString('text/producerslist'), frame)
+                             } else {
+                                 // we want insert/overwrite mode, make a fake insert at end of timeline, then move to position
+-                                root.clipBeingDroppedId = insertAndMaybeGroup(targetTrack, root.timeline.fullDuration, root.clipBeingDroppedData)
++                                root.clipBeingDroppedId = insertAndMaybeGroup(targetTrack, root.timeline.fullDuration, root.clipBeingDroppedData, frame)
+                                 if (root.clipBeingDroppedId > -1) {
+                                     var moveData = root.controller.suggestClipMove(root.clipBeingDroppedId, targetTrack, frame, root.consumerPosition, root.snapping)
+                                     fakeFrame = moveData[0]
+@@ -1281,6 +1503,8 @@
+                             width: root.headerWidth
+                             current: model.item === root.timeline.activeTrack
+                             trackId: model.item
++                            // Catavan: track created for the drop preview
++                            isNewTrack: root.timeline.dropPreviewTrackIds.indexOf(model.item) >= 0
+                             height: model.trackHeight
+                             collapsed: height <= root.collapsedHeight
+                             timeline: root.timeline
+@@ -1356,6 +1580,9 @@
              height: root.height
              x: root.headerWidth
              property bool shiftPress: false
@@ -2439,7 +3115,7 @@
              // This provides continuous scrubbing and scimming at the left/right edges.
              hoverEnabled: true
              preventStealing: true
-@@ -1377,7 +1554,7 @@
+@@ -1377,7 +1604,7 @@
                  }
              }
              onWheel: wheel => {
@@ -2448,7 +3124,7 @@
                      root.zoomByWheel(wheel)
                  } else if (K.Core.activeTool !== K.ToolType.SlipTool) {
                      var delta = wheel.modifiers & Qt.ShiftModifier ? K.Core.getCurrentFps() : 1
-@@ -1388,12 +1565,19 @@
+@@ -1388,12 +1615,19 @@
                  focus = true
                  shiftPress = (mouse.modifiers & Qt.ShiftModifier) && (mouse.y > ruler.height) && !(mouse.modifiers & Qt.AltModifier)
                  let selectLikeTool = K.Core.activeTool === K.ToolType.SelectTool || K.Core.activeTool === K.ToolType.RippleTool
@@ -2468,7 +3144,7 @@
                      root.timeline.hideCursor(true)
                      isCursorHidden = true
                      return
-@@ -1434,6 +1618,17 @@
+@@ -1434,6 +1668,17 @@
                              root.endDrag()
                          }
                      }
@@ -2486,7 +3162,7 @@
                      if (dragProxy.draggedItem > -1 && mouse.y > ruler.height) {
                          // Check if the mouse exit event was not correctly triggered on the draggeditem
                          root.regainFocus(tracksArea.mapToItem(root,mouseX, mouseY))
-@@ -1492,7 +1687,18 @@
+@@ -1492,7 +1737,18 @@
                      } else if (selectLikeTool || mouse.y <= ruler.height) {
                          if (mouse.y > ruler.height) {
                              root.controller.requestClearSelection();
@@ -2506,7 +3182,7 @@
                          } else if (mouse.y > ruler.guideLabelHeight) {
                              root.proxy.position = Math.min((scrollView.contentX + mouse.x) / root.timeScale, root.timeline.fullDuration - 1)
                          }
-@@ -1512,7 +1718,10 @@
+@@ -1512,7 +1768,10 @@
                          root.showTimelineMenu()
                      } else {
                          // ruler menu
@@ -2518,7 +3194,7 @@
                          root.showRulerMenu()
                      }
                  }
-@@ -1548,6 +1757,14 @@
+@@ -1548,6 +1807,14 @@
                  let selectLikeTool = K.Core.activeTool === K.ToolType.SelectTool || K.Core.activeTool === K.ToolType.RippleTool
                  if (pressed && ((mouse.buttons === Qt.MiddleButton) || (mouse.buttons === Qt.LeftButton && selectLikeTool && (mouse.modifiers & Qt.ControlModifier) && !shiftPress))) {
                      // Pan view
@@ -2533,7 +3209,7 @@
                      if (!isCursorHidden) {
                          root.timeline.hideCursor(true)
                          isCursorHidden = true
-@@ -1575,6 +1792,9 @@
+@@ -1575,6 +1842,9 @@
                      var maxScrollX = root.timeline.fullDuration * root.timeScale - scrollView.width
                      var maxScrollY = trackHeaders.height + subtitleTrackHeader.height - scrollView.height + horZoomBar.height
                      
@@ -2543,7 +3219,7 @@
                      scrollView.contentX = Math.max(0, Math.min(scrollView.contentX - deltaX, maxScrollX))
                      scrollView.contentY = Math.max(0, Math.min(scrollView.contentY - deltaY, maxScrollY))
                      
-@@ -1639,10 +1859,52 @@
+@@ -1639,10 +1909,52 @@
                      }
                      root.continuousScrolling(newX, newY)
                  } else if ((pressedButtons & Qt.LeftButton) && (!shiftPress || root.spacerGuides)) {
@@ -2600,7 +3276,7 @@
                          var track = root.controller.getItemTrackId(root.spacerGroup)
                          var lastPos = 0;
                          if (root.spacerGuides) {
-@@ -1652,13 +1914,23 @@
+@@ -1652,13 +1964,23 @@
                              }
                          }
                          var frame = Math.round((mouse.x + scrollView.contentX) / root.timeScale) + root.spacerFrame - root.spacerClickFrame
@@ -2626,7 +3302,7 @@
                          }
                          root.continuousScrolling(mouse.x + scrollView.contentX, mouse.y + scrollView.contentY - ruler.height)
                      } else if (root.spacerGuides) {
-@@ -1674,6 +1946,13 @@
+@@ -1674,6 +1996,13 @@
                  }
              }
              onCanceled: {
@@ -2640,7 +3316,7 @@
                  if (isCursorHidden) {
                      root.timeline.hideCursor(false)
                      isCursorHidden = false
-@@ -1682,11 +1961,38 @@
+@@ -1682,11 +2011,38 @@
              }
              onReleased: mouse => {
                  tracksArea.isWarping = false
@@ -2679,7 +3355,7 @@
                  if((mouse.button & Qt.LeftButton) && K.Core.activeTool === K.ToolType.SlipTool) {
                      // slip tool
                      root.controller.requestSlipSelection(root.trimmingOffset, true)
-@@ -1734,10 +2040,20 @@
+@@ -1734,10 +2090,20 @@
                      if (K.Core.activeTool === K.ToolType.RazorTool) {
                          // Shift click, process seek
                          root.proxy.position = Math.min((scrollView.contentX + mouse.x) / root.timeScale, root.timeline.fullDuration - 1)
@@ -2700,7 +3376,7 @@
                          } else {
                              root.controller.requestRemoveFromSelection(dragProxy.draggedItem)
                          }
-@@ -1748,10 +2064,27 @@
+@@ -1748,10 +2114,27 @@
                      return
                  }
  
@@ -2729,7 +3405,7 @@
                      } else if (root.spacerGuides) {
                          // Move back guides to original pos
                          root.timeline.spacerMoveGuides(root.selectedGuides, root.spacerClickFrame - root.spacerFrame)
-@@ -1759,6 +2092,28 @@
+@@ -1759,6 +2142,28 @@
                      }
                  }
  
@@ -2758,7 +3434,7 @@
                  if (root.spacerGroup > -1 || root.spacerGuides) {
                      root.spacerClickFrame = -1
                      root.spacerFrame = -1
-@@ -1768,6 +2123,8 @@
+@@ -1768,6 +2173,8 @@
                      root.selectedGuides = []
                      root.spacerGuides = false
                  }
@@ -2767,7 +3443,29 @@
  
                  scim = false
              }
-@@ -1982,6 +2339,8 @@
+@@ -1890,7 +2297,20 @@
+                                 border.width: 1
+                                 border.color: root.frameColor
+                                 height: model.trackHeight
+-                                color: (model.item === root.timeline.activeTrack) ? Qt.tint(root.getTrackColor(model.audio, false), root.selectedTrackColor) : root.getTrackColor(model.audio, false)
++                                // Catavan: a track created for the drop preview is grey, with a "New track" text
++                                readonly property bool isNewTrack: root.timeline.dropPreviewTrackIds.indexOf(model.item) >= 0
++                                color: isNewTrack ? root.newTrackColor
++                                                  : (model.item === root.timeline.activeTrack) ? Qt.tint(root.getTrackColor(model.audio, false), root.selectedTrackColor) : root.getTrackColor(model.audio, false)
++                                Label {
++                                    visible: parent.isNewTrack
++                                    text: KI18n.i18n("New track")
++                                    anchors.verticalCenter: parent.verticalCenter
++                                    anchors.left: parent.left
++                                    anchors.leftMargin: 8
++                                    font.italic: true
++                                    color: activePalette.text
++                                    opacity: 0.7
++                                }
+                             }
+                         }
+                     }
+@@ -1982,6 +2402,8 @@
                                      property int dragFrame
                                      property int snapping: root.snapping
                                      property bool moveMirrorTracks: true
@@ -2776,7 +3474,7 @@
                                      property point dragStartGlobalPos
                                      cursorShape: {
                                          if (K.Core.activeTool === K.ToolType.SelectTool) {
-@@ -1998,6 +2357,11 @@
+@@ -1998,6 +2420,11 @@
                                              mouse.accepted = false
                                              return
                                          }
@@ -2788,7 +3486,7 @@
                                          dragStartGlobalPos = mapToGlobal(mouse.x, mouse.y)
                                          tracksArea.lastGlobalPos = dragStartGlobalPos
                                          if (!root.timeline.exists(dragProxy.draggedItem)) {
-@@ -2013,6 +2377,9 @@
+@@ -2013,6 +2440,9 @@
                                              doubleClickTimer.start()
                                              root.controller.requestAddToSelection(dragProxy.draggedItem, /*clear=*/ !(mouse.modifiers & Qt.ShiftModifier), /*single item selection */ singleSelection)
                                          }
@@ -2798,7 +3496,7 @@
                                          root.timeline.showAsset(dragProxy.draggedItem)
                                          root.blockAutoScroll = true
                                          root.clipBeingMovedId = dragProxy.draggedItem
-@@ -2053,6 +2420,8 @@
+@@ -2053,6 +2483,8 @@
                                              }
                                              if (clickAccepted && dragProxy.draggedItem != -1) {
                                                  focus = true;
@@ -2807,7 +3505,7 @@
                                                  root.mainItemId = dragProxy.draggedItem
                                                  dragProxy.masterObject.originalX = dragProxy.masterObject.x
                                                  dragProxy.masterObject.originalTrackId = dragProxy.masterObject.trackId
-@@ -2119,7 +2488,12 @@
+@@ -2119,7 +2551,12 @@
                                                  dragProxyArea.dragFrame = moveData[0]
                                                  root.timeline.activeTrack = moveData[1]
                                              } else {
@@ -2821,7 +3519,7 @@
                                                  dragProxyArea.dragFrame = moveData[0]
                                                  root.timeline.activeTrack = moveData[1]
                                                  if (!root.controller.normalEdit()) {
-@@ -2146,6 +2520,7 @@
+@@ -2146,6 +2583,7 @@
                                      onReleased: {
                                          root.clipBeingMovedId = -1
                                          root.blockAutoScroll = false
@@ -2829,7 +3527,7 @@
                                          var itemId = dragProxy.draggedItem
                                          var sourceTrack = dragProxy.sourceTrack
                                          var sourceFrame = dragProxy.sourceFrame
-@@ -2164,7 +2539,7 @@
+@@ -2164,7 +2602,7 @@
                                                      root.timeline.endFakeMove(itemId, dragFrame, true, true, true)
                                                  }
                                              } else {
@@ -2838,7 +3536,7 @@
                                                      // Move clip back to original position
                                                      root.controller.requestClipMove(itemId, sourceTrack, sourceFrame, moveMirrorTracks, true, false, false, true)
                                                      // Move clip to final pos
-@@ -2205,10 +2580,18 @@
+@@ -2205,10 +2643,18 @@
                                              }
                                          }
                                      }
@@ -2858,7 +3556,7 @@
                                      }
                                  }
                              }
-@@ -2227,6 +2610,59 @@
+@@ -2227,6 +2673,63 @@
                                  anchors.fill: tracksContainer
                                  z: 100
                              }
@@ -2872,7 +3570,11 @@
 +                                        id: crossfadePreview
 +                                        required property var modelData
 +                                        property var track: Logic.getTrackById(modelData.trackId)
-+                                        visible: track !== undefined && track !== null
++                                        // A mix that is already there is drawn by its clip (previewMix); the X over it only
++                                        // with crossfadeOverlapMark 2 (always), the X of a new overlap with 1 or 2
++                                        visible: track !== undefined && track !== null && modelData.length > 0
++                                                 && (K.KdenliveSettings.crossfadeOverlapMark === 2
++                                                     || (K.KdenliveSettings.crossfadeOverlapMark === 1 && modelData.mixClip === undefined))
 +                                        x: modelData.start * root.timeScale
 +                                        y: visible ? track.y : 0
 +                                        width: Math.max(1, modelData.length * root.timeScale)
@@ -2918,7 +3620,7 @@
                              Rectangle {
                                  id: sameTrackIndicator
                                  border.color: '#FFF'
-@@ -2332,6 +2768,15 @@
+@@ -2332,6 +2835,15 @@
                              height: tracksContainerArea.height
                              x: Math.round(root.consumerPosition * root.timeScale)
                          }
@@ -2934,7 +3636,7 @@
                      }
                      K.ZoomBar {
                          id: horZoomBar
-@@ -2350,7 +2795,10 @@
+@@ -2350,7 +2862,10 @@
                              root.zoomOnBar = true
                          }
                          contentPos: scrollView.contentX / scrollView.contentWidth
@@ -2946,7 +3648,7 @@
                          onZoomByWheel: wheel => root.zoomByWheel(wheel)
                          onFitZoom: {
                              root.timeline.scaleFactor = root.fitZoom()
-@@ -2539,6 +2987,21 @@
+@@ -2539,6 +3054,21 @@
          }
      }
  
@@ -3094,7 +3796,7 @@
              if (K.Core.activeTool === K.ToolType.RippleTool) {
 --- a/kdenlive-26.08.2/src/timeline2/view/qml/Clip.qml
 +++ b/kdenlive-26.08.2/src/timeline2/view/qml/Clip.qml
-@@ -87,6 +87,8 @@
+@@ -87,10 +87,15 @@
      property double xIntegerOffset: 0
      property bool isLocked: parentTrack && parentTrack.isLocked === true
      property color borderColor: "#000000"
@@ -3102,25 +3804,45 @@
 +    property bool hovered: K.KdenliveSettings.clipHighlight && mouseArea.containsMouse
      property bool isComposition: false
      property int slipOffset: boundValue(outPoint - maxDuration + 1, root.trimmingOffset, inPoint)
-     visible: fakeTid > -1 || (scrollView.lastVisibleFrame > clipRoot.modelStart && scrollView.firstVisibleFrame <= (clipRoot.modelStart + clipRoot.clipDuration))
-@@ -172,6 +174,16 @@
+-    visible: fakeTid > -1 || (scrollView.lastVisibleFrame > clipRoot.modelStart && scrollView.firstVisibleFrame <= (clipRoot.modelStart + clipRoot.clipDuration))
+-    property int scrollStart: visible ? scrollView.contentX - (clipRoot.modelStart * timeScale) : 0
++    // Catavan: where the clip is drawn; a fake move on its own track (drop preview inserted at the end of the timeline,
++    // then moved under the mouse) only changes fakePosition, so the culling must use it, not modelStart
++    readonly property int displayStart: fakePosition > -1 ? fakePosition : modelStart
++    visible: fakeTid > -1 || (scrollView.lastVisibleFrame > clipRoot.displayStart && scrollView.firstVisibleFrame <= (clipRoot.displayStart + clipRoot.clipDuration))
++    property int scrollStart: visible ? scrollView.contentX - (clipRoot.displayStart * timeScale) : 0
+     readonly property bool trimInProgress: trimInMixArea.pressed || trimInMouseArea.pressed || trimOutMouseArea.pressed
+     readonly property bool isUserInteracting: mouseArea.pressed || mixArea.pressed || trimInProgress || fadeInMouseArea.pressed || fadeOutMouseArea.pressed
+     readonly property bool hideClipViews: !visible || clipRoot.width < root.minClipWidthForViews
+@@ -172,6 +177,27 @@
          }
      }
  
-+    // Catavan (overlapCrossfade): draw the mix with frames while the clip before is trimmed by its mix handle (-1: as
-+    // the model has it)
++    // Catavan (overlapCrossfade): draw the mix with frames while the clip before is trimmed by its mix handle or one of
++    // the two clips is dragged (-1: as the model has it, 0: hidden)
++    // Catavan (overlapCrossfade): the end of this clip under the clip it crossfades with, while one of the two is dragged
++    // (-1: as the model has it); the thumbnails stop there
++    property int mixEndPreview: -1
++    function previewMixEnd(frames) {
++        mixEndPreview = frames
++    }
++    // -1: no preview; else the mix frames drawn (the right mix handle, the end of the clip before, goes there too)
++    property int mixPreviewFrames: -1
 +    function previewMix(frames) {
++        mixPreviewFrames = frames < 0 ? -1 : frames
 +        if (frames < 0) {
 +            mixContainer.width = Qt.binding(() => clipRoot.mixDuration * clipRoot.timeScale)
++            mixContainer.visible = true
 +        } else {
 +            mixContainer.width = frames * clipRoot.timeScale
++            mixContainer.visible = frames > 0
 +        }
 +    }
 +
      onClipDurationChanged: {
          width = clipDuration * timeScale
          if (parentTrack && parentTrack.isAudio && thumbsLoader.item) {
-@@ -189,17 +201,31 @@
+@@ -189,17 +215,31 @@
          if (fakePosition > -1) {
              x = fakePosition * timeScale
              xIntegerOffset = Math.ceil(x) - x
@@ -3152,7 +3874,16 @@
              clipRoot.height = Qt.binding(function () {
                  return parentTrack.height
              })
-@@ -248,6 +274,15 @@
+@@ -217,7 +257,7 @@
+     }
+ 
+     onTimeScaleChanged: {
+-        x = modelStart * clipRoot.timeScale;
++        x = displayStart * clipRoot.timeScale;
+         xIntegerOffset = Math.ceil(x) - x
+         width = clipDuration * clipRoot.timeScale;
+         if (clipRoot.visible) {
+@@ -248,6 +288,15 @@
          clipRoot.timeline.showToolTip(text)
      }
  
@@ -3168,7 +3899,7 @@
      function getColor() {
          if (clipRoot.clipState === K.PlaylistState.Disabled) {
              return '#888'
-@@ -321,6 +356,8 @@
+@@ -321,6 +370,8 @@
                  if (clipRoot.timeline.selection.indexOf(clipRoot.clipId) === -1) {
                      clipRoot.controller.requestAddToSelection(clipRoot.clipId, true)
                  }
@@ -3177,7 +3908,16 @@
                  root.clickFrame = Math.round(mouse.x / clipRoot.timeline.scaleFactor)
                  root.showClipMenu(clipRoot.clipId)
              }
-@@ -456,6 +493,10 @@
+@@ -422,7 +473,7 @@
+             id: thumbsLoader
+             anchors.fill: parent
+             anchors.leftMargin: clipRoot.parentTrack.isAudio ? clipRoot.xIntegerOffset : itemBorder.border.width + mixContainer.width
+-            anchors.rightMargin: clipRoot.parentTrack.isAudio ? clipRoot.width - Math.floor(clipRoot.width) : itemBorder.border.width + clipRoot.mixEndDuration * clipRoot.timeScale
++            anchors.rightMargin: clipRoot.parentTrack.isAudio ? clipRoot.width - Math.floor(clipRoot.width) : itemBorder.border.width + (clipRoot.mixEndPreview > -1 ? clipRoot.mixEndPreview : clipRoot.mixEndDuration) * clipRoot.timeScale
+             anchors.topMargin: itemBorder.border.width
+             anchors.bottomMargin: itemBorder.border.width
+ 
+@@ -456,6 +507,10 @@
                  }
  
                  if (clipRoot.selected) {
@@ -3188,7 +3928,43 @@
                      return clipRoot.timeline.selectionColor
                  }
  
-@@ -580,28 +621,76 @@
+@@ -528,7 +583,8 @@
+                     color: mixSelected ? Qt.rgba(clipRoot.timeline.selectionColor.r, clipRoot.timeline.selectionColor.g, clipRoot.timeline.selectionColor.b, 0.5) : "transparent"
+                     Loader {
+                         active: mixBackground.visible && container.handleVisible && mixContainer.width > 2 * K.UiUtils.baseSizeMedium
+-                        asynchronous: true
++                        // Catavan (overlapCrossfade): not async, the mix follows the drag
++                        asynchronous: false
+                         anchors.fill: mixBackground
+                         sourceComponent: MixShape {}
+                     }
+@@ -539,6 +595,8 @@
+                     radius: 3
+                     Rectangle {
+                         id: mixCutPos
++                        // Catavan (overlapCrossfade): the crossfade is the overlap, it has no visible cut
++                        visible: !K.KdenliveSettings.overlapCrossfade
+                         anchors.right: parent.right
+                         anchors.rightMargin: clipRoot.mixCut * clipRoot.timeScale
+                         anchors.top: parent.top
+@@ -566,7 +624,9 @@
+                             }
+                         }
+                         onEntered: {
+-                            var text = KI18n.i18n("Mix duration: %1, Cut at: %2".arg(clipRoot.timeline.simplifiedTC(clipRoot.mixDuration))
++                            var text = K.KdenliveSettings.overlapCrossfade
++                            ? KI18n.i18n("Mix duration: %1", clipRoot.timeline.simplifiedTC(clipRoot.mixDuration))
++                            : KI18n.i18n("Mix duration: %1, Cut at: %2".arg(clipRoot.timeline.simplifiedTC(clipRoot.mixDuration))
+                             .arg(clipRoot.timeline.simplifiedTC(clipRoot.mixDuration - clipRoot.mixCut)))
+                             clipRoot.timeline.showToolTip(text)
+                         }
+@@ -575,33 +635,81 @@
+                         // Right mix resize handle
+                         id: trimInMixArea
+                         anchors.left: parent.left
+-                        anchors.leftMargin: clipRoot.mixDuration * clipRoot.timeScale
++                        anchors.leftMargin: (clipRoot.mixPreviewFrames > -1 ? clipRoot.mixPreviewFrames : clipRoot.mixDuration) * clipRoot.timeScale
+                         height: parent.height
                          width: K.UiUtils.baseSizeMedium / 2
                          visible: K.Core.activeTool === K.ToolType.SelectTool
                          property int previousMix
@@ -3267,7 +4043,7 @@
                                  clipRoot.controller.resizeStartMix(clipRoot.clipId, Math.round(Math.max(0, x) / clipRoot.timeScale), mouse.modifiers & Qt.ShiftModifier)
                                  sizeChanged = false
                              }
-@@ -616,6 +705,17 @@
+@@ -616,6 +724,17 @@
                                  return
                              }
                              var currentFrame = Math.round(x / clipRoot.timeScale)
@@ -3285,7 +4061,16 @@
                              if (currentFrame != previousMix) {
                                  parent.width = currentFrame * clipRoot.timeScale
                                  sizeChanged = true
-@@ -1066,6 +1166,7 @@
+@@ -627,7 +746,7 @@
+                             } else {
+                                 clipRoot.timeline.showToolTip(KI18n.i18n("Mix duration: %1", clipRoot.timeline.simplifiedTC(currentFrame)))
+                             }
+-                            if (x < mixCutPos.x) {
++                            if (x < (K.KdenliveSettings.overlapCrossfade ? 0 : mixCutPos.x)) {
+                                 // This will delete the mix
+                                 mixBackground.anchors.bottom = mixContainer.top
+                             } else {
+@@ -1066,6 +1185,7 @@
                  drag.smoothed: false
                  property bool shiftTrim: false
                  property bool controlTrim: false
@@ -3293,7 +4078,7 @@
                  property bool sizeChanged: false
                  property int lastDuration
                  cursorShape: (enabled && (containsMouse || pressed) ? Qt.SizeHorCursor : Qt.OpenHandCursor)
-@@ -1080,11 +1181,21 @@
+@@ -1080,11 +1200,21 @@
                      if (!shiftTrim && (clipRoot.grouped || clipRoot.controller.hasMultipleSelection())) {
                          clipRoot.initGroupTrim(clipRoot.clipId)
                      }
@@ -3315,7 +4100,7 @@
                      trimIn.opacity = 0
                      x = -itemBorder.border.width
                      if (sizeChanged) {
-@@ -1108,7 +1219,8 @@
+@@ -1108,7 +1238,8 @@
                      }
                  }
                  onDoubleClicked: {
@@ -3325,7 +4110,7 @@
                          clipRoot.timeline.mixClip(clipRoot.clipId, -1)
                      }
                  }
-@@ -1118,7 +1230,8 @@
+@@ -1118,7 +1249,8 @@
                          var currentClipPos = clipRoot.modelStart
                          var delta = currentFrame - currentClipPos
                          if (delta !== 0) {
@@ -3335,7 +4120,7 @@
                                  if (clipRoot.mixCut == 0 && clipRoot.mixDuration > 1) {
                                      delta = clipRoot.mixDuration - clipRoot.mixCut - 1
                                  } else if (clipRoot.mixCut > 0 && clipRoot.mixDuration > clipRoot.mixCut) {
-@@ -1128,7 +1241,9 @@
+@@ -1128,7 +1260,9 @@
                                  }
                              }
                              var newDuration = 0;
@@ -3346,7 +4131,7 @@
                                  newDuration = clipRoot.originalDuration - delta
                              } else {
                                  if (clipRoot.maxDuration > 0 && delta < -clipRoot.inPoint && !(mouse.modifiers & Qt.ControlModifier)) {
-@@ -1140,6 +1255,7 @@
+@@ -1140,6 +1274,7 @@
                                  sizeChanged = true
                                  clipRoot.trimmingIn(clipRoot, newDuration, shiftTrim, controlTrim)
                                  lastDuration = newDuration
@@ -3354,7 +4139,7 @@
                              }
                          }
                      }
-@@ -1207,11 +1323,20 @@
+@@ -1207,11 +1342,20 @@
                      if (!shiftTrim && (clipRoot.grouped || clipRoot.controller.hasMultipleSelection())) {
                          clipRoot.initGroupTrim(clipRoot.clipId)
                      }
@@ -3375,7 +4160,7 @@
                      trimOut.opacity = 0
                      anchors.right = parent.right
                      if (sizeChanged) {
-@@ -1234,7 +1359,10 @@
+@@ -1234,7 +1378,10 @@
                      }
                  }
                  onDoubleClicked: {
@@ -3387,7 +4172,7 @@
                  }
                  onPositionChanged: mouse => {
                      if (mouse.buttons === Qt.LeftButton) {
-@@ -1246,6 +1374,7 @@
+@@ -1246,6 +1393,7 @@
                              sizeChanged = true
                              clipRoot.trimmingOut(clipRoot, newDuration, shiftTrim, controlTrim)
                              lastDuration = newDuration
@@ -3395,7 +4180,7 @@
                          }
                      }
                  }
-@@ -1606,7 +1735,7 @@
+@@ -1606,7 +1754,7 @@
                  name: 'normal'
                  when: clipRoot.selected === false
                  PropertyChanges {
@@ -3404,7 +4189,7 @@
                      clipRoot.z: 0
                  }
              },
-@@ -1614,7 +1743,7 @@
+@@ -1614,7 +1762,7 @@
                  name: 'selectedClip'
                  when: clipRoot.selected === true
                  PropertyChanges {
@@ -3415,21 +4200,23 @@
              }
 --- a/kdenlive-26.08.2/tests/CMakeLists.txt
 +++ b/kdenlive-26.08.2/tests/CMakeLists.txt
-@@ -39,6 +39,11 @@
+@@ -39,6 +39,13 @@
      treetest.cpp
      trimmingtest.cpp
      utilstest.cpp
 +    vegasrippletest.cpp
++    vegasdragtest.cpp
 +    vegascrossfadetest.cpp
 +    vegasgrouptest.cpp
 +    vegasselectiontest.cpp
 +    vegasspeedtest.cpp
++    vegastracklayouttest.cpp
  )
  
  include(ECMAddTests)
 --- a/kdenlive-26.08.2/tests/vegasrippletest.cpp
 +++ b/kdenlive-26.08.2/tests/vegasrippletest.cpp
-@@ -0,0 +1,789 @@
+@@ -0,0 +1,947 @@
 +/*
 +    Catavan: Auto Ripple and pushing drop
 +    SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
@@ -3440,6 +4227,7 @@
 +#include "core.h"
 +#include "doc/docundostack.hpp"
 +#include "doc/kdenlivedoc.h"
++#include "kdenlivesettings.h"
 +
 +#include <climits>
 +
@@ -4219,6 +5007,163 @@
 +
 +    pCore->projectManager()->closeCurrentDocument(false, false);
 +}
++
++TEST_CASE("Auto Ripple keeps grouped clips in sync", "[VegasRipple]")
++{
++    auto binModel = pCore->projectItemModel();
++    binModel->clean();
++    std::shared_ptr<DocUndoStack> undoStack = std::make_shared<DocUndoStack>(nullptr);
++    KdenliveDoc document(undoStack, {1, 3});
++    pCore->projectManager()->testSetDocument(&document);
++    QDateTime documentDate = QDateTime::currentDateTime();
++    KdenliveTests::updateTimeline(false, QString(), QString(), documentDate, 0);
++    auto timeline = document.getTimeline(document.uuid());
++    pCore->projectManager()->testSetActiveTimeline(timeline);
++    // "a1" plays the audio track, "v1" the video track of the two videos, "t3" an unrelated track
++    int a1 = timeline->getTrackIndexFromPosition(1);
++    int v1 = timeline->getTrackIndexFromPosition(2);
++    int t3 = timeline->getTrackIndexFromPosition(3);
++    QString binId = KdenliveTests::createProducer(pCore->getProjectProfile(), "red", binModel, 20);
++    QString shortId = KdenliveTests::createProducer(pCore->getProjectProfile(), "green", binModel, 15);
++    Fun undo = []() { return true; };
++    Fun redo = []() { return true; };
++    const bool syncSetting = KdenliveSettings::autoRippleSync();
++    KdenliveSettings::setAutoRippleSync(true);
++
++    // Video A (ungrouped): AV on v1 (0..20, or the 15 frames clip at avPos), AA 0..20 on a1. Video B (grouped): BV and BA
++    // at 20..40
++    int av, aa, bv, ba;
++    auto twoVideos = [&](const QString &aVideo, int avPos = 0) {
++        REQUIRE(timeline->requestClipInsertion(aVideo, v1, avPos, av));
++        REQUIRE(timeline->requestClipInsertion(binId, a1, 0, aa));
++        REQUIRE(timeline->requestClipInsertion(binId, v1, 20, bv));
++        REQUIRE(timeline->requestClipInsertion(binId, a1, 20, ba));
++        REQUIRE(timeline->requestClipsGroup({bv, ba}) > -1);
++    };
++
++    SECTION("Deleting only the audio of A: no room on the video track, nothing moves")
++    {
++        twoVideos(binId);
++        bool limited = false;
++        REQUIRE(TimelineFunctions::rippleDelete(timeline, {aa}, false, undo, redo, &limited) != INT_MIN);
++        REQUIRE(timeline->checkConsistency());
++        REQUIRE(limited);
++        REQUIRE(timeline->getClipPosition(bv) == 20);
++        REQUIRE(timeline->getClipPosition(ba) == 20);
++        REQUIRE(undo());
++        REQUIRE(timeline->checkConsistency());
++        REQUIRE(timeline->isClip(aa));
++    }
++
++    SECTION("Each track alone: the audio of B is pulled, out of sync (as before)")
++    {
++        twoVideos(binId);
++        KdenliveSettings::setAutoRippleSync(false);
++        bool limited = false;
++        REQUIRE(TimelineFunctions::rippleDelete(timeline, {aa}, false, undo, redo, &limited) != INT_MIN);
++        REQUIRE(timeline->checkConsistency());
++        REQUIRE(!limited);
++        REQUIRE(timeline->getClipPosition(bv) == 20);
++        REQUIRE(timeline->getClipPosition(ba) == 0);
++    }
++
++    SECTION("Some room on the video track: B moves as far as it allows, an unrelated track moves alone")
++    {
++        // AV is 15 frames at 5: v1 can move back 5 frames. X (ungrouped) at 30 on t3 moves by the whole deleted duration
++        twoVideos(shortId, 5);
++        int x;
++        REQUIRE(timeline->requestClipInsertion(binId, t3, 30, x));
++        bool limited = false;
++        REQUIRE(TimelineFunctions::rippleDelete(timeline, {aa}, false, undo, redo, &limited) != INT_MIN);
++        REQUIRE(timeline->checkConsistency());
++        REQUIRE(limited);
++        REQUIRE(timeline->getClipPosition(av) == 0);
++        REQUIRE(timeline->getClipPosition(bv) == 15);
++        REQUIRE(timeline->getClipPosition(ba) == 15);
++        REQUIRE(timeline->getClipPosition(x) == 10);
++    }
++
++    SECTION("The link goes on through other groups")
++    {
++        // C (grouped, t3 and a1 after B): its track t3 is free, but it follows the limit of B
++        twoVideos(shortId, 5);
++        int c3, ca;
++        REQUIRE(timeline->requestClipInsertion(binId, t3, 50, c3));
++        REQUIRE(timeline->requestClipInsertion(binId, a1, 50, ca));
++        REQUIRE(timeline->requestClipsGroup({c3, ca}) > -1);
++        REQUIRE(TimelineFunctions::rippleDelete(timeline, {aa}, false, undo, redo) != INT_MIN);
++        REQUIRE(timeline->checkConsistency());
++        REQUIRE(timeline->getClipPosition(ba) == 15);
++        REQUIRE(timeline->getClipPosition(ca) == 45);
++        REQUIRE(timeline->getClipPosition(c3) == 45);
++    }
++
++    SECTION("A group member that does not move keeps its tracks in place")
++    {
++        // Z 10..30 on a1 is deleted. BA (at 40) is grouped with Y, which starts before Z on t3 (it stays)
++        int z, b, y;
++        REQUIRE(timeline->requestClipInsertion(binId, a1, 10, z));
++        REQUIRE(timeline->requestClipInsertion(binId, a1, 40, b));
++        REQUIRE(timeline->requestClipInsertion(binId, t3, 5, y));
++        REQUIRE(timeline->requestClipsGroup({b, y}) > -1);
++        bool limited = false;
++        REQUIRE(TimelineFunctions::rippleDelete(timeline, {z}, false, undo, redo, &limited) != INT_MIN);
++        REQUIRE(timeline->checkConsistency());
++        REQUIRE(limited);
++        REQUIRE(timeline->getClipPosition(b) == 40);
++        REQUIRE(timeline->getClipPosition(y) == 5);
++    }
++
++    SECTION("Ripple trim: shrinking the audio of A pulls B while the video track has room")
++    {
++        twoVideos(binId);
++        bool limited = false;
++        REQUIRE(TimelineFunctions::rippleResize(timeline, aa, 12, true, false, undo, redo, &limited));
++        REQUIRE(timeline->checkConsistency());
++        REQUIRE(limited);
++        REQUIRE(timeline->getClipPlaytime(aa) == 12);
++        REQUIRE(timeline->getClipPosition(bv) == 20);
++        REQUIRE(timeline->getClipPosition(ba) == 20);
++        REQUIRE(undo());
++        REQUIRE(timeline->checkConsistency());
++        REQUIRE(timeline->getClipPlaytime(aa) == 20);
++    }
++
++    SECTION("Ripple trim with some room: B follows up to the free space")
++    {
++        // AV 0..15: 5 free frames before BV
++        twoVideos(shortId);
++        bool limited = false;
++        REQUIRE(TimelineFunctions::rippleResize(timeline, aa, 12, true, false, undo, redo, &limited));
++        REQUIRE(timeline->checkConsistency());
++        REQUIRE(limited);
++        REQUIRE(timeline->getClipPosition(bv) == 15);
++        REQUIRE(timeline->getClipPosition(ba) == 15);
++        // Left edge too: the start of AA stays, B cannot go further back (no room left on v1)
++        REQUIRE(TimelineFunctions::rippleResize(timeline, aa, 8, false, false, undo, redo));
++        REQUIRE(timeline->checkConsistency());
++        REQUIRE(timeline->getClipPosition(aa) == 0);
++        REQUIRE(timeline->getClipPlaytime(aa) == 8);
++        REQUIRE(timeline->getClipPosition(bv) == 15);
++        REQUIRE(timeline->getClipPosition(ba) == 15);
++    }
++
++    SECTION("Ripple trim of a grouped video: both tracks have room, B moves by the whole amount")
++    {
++        twoVideos(binId);
++        REQUIRE(timeline->requestClipsGroup({av, aa}) > -1);
++        bool limited = false;
++        REQUIRE(TimelineFunctions::rippleResize(timeline, aa, 12, true, false, undo, redo, &limited));
++        REQUIRE(timeline->checkConsistency());
++        REQUIRE(!limited);
++        REQUIRE(timeline->getClipPlaytime(av) == 12);
++        REQUIRE(timeline->getClipPosition(bv) == 12);
++        REQUIRE(timeline->getClipPosition(ba) == 12);
++    }
++
++    KdenliveSettings::setAutoRippleSync(syncSetting);
++    pCore->projectManager()->closeCurrentDocument(false, false);
++}
 --- a/kdenlive-26.08.2/po/pt_BR/kdenlive.po
 +++ b/kdenlive-26.08.2/po/pt_BR/kdenlive.po
 @@ -21660,10 +21660,10 @@
@@ -4627,7 +5572,7 @@
  "Apenas para usuários avançados, pois você terá que configurar tudo "
  "corretamente por conta própria."
  
-@@ -47932,3 +47932,508 @@
+@@ -47932,3 +47932,606 @@
  #~ msgctxt "@action:button"
  #~ msgid "Confirm"
  #~ msgstr "Confirmar"
@@ -4661,6 +5606,36 @@
 +msgctxt "@option Catavan auto ripple mode"
 +msgid "Clips and Markers"
 +msgstr "Clipes e marcadores"
++
++#. Catavan
++#: src/mainwindow.cpp
++msgctxt "@option Catavan auto ripple mode"
++msgid "Keep Sync"
++msgstr "Manter sincronia"
++
++#. Catavan
++#: src/mainwindow.cpp
++msgctxt "@option Catavan auto ripple mode"
++msgid "Each Track Alone"
++msgstr "Somente a trilha"
++
++#. Catavan
++#: src/mainwindow.cpp
++msgctxt "@info:tooltip Catavan"
++msgid "Clips grouped with the pulled clips move along, as far as the free space allows"
++msgstr "Os clipes agrupados com os clipes puxados vão junto, até onde houver espaço livre"
++
++#. Catavan
++#: src/mainwindow.cpp
++msgctxt "@info:tooltip Catavan"
++msgid "Each track is pulled back as far as its own free space allows, even if grouped clips lose sync"
++msgstr "Cada trilha é puxada até onde o seu próprio espaço livre permite, mesmo que clipes agrupados percam a sincronia"
++
++#. Catavan
++#: src/timeline2/view/timelinecontroller.cpp
++msgctxt "@info:status Catavan"
++msgid "Ripple limited to keep the grouped clips in sync"
++msgstr "Ripple limitado para manter a sincronia dos clipes agrupados"
 +
 +#. Catavan
 +#: src/mainwindow.cpp
@@ -4698,6 +5673,39 @@
 +#: src/ui/configtimeline_ui.ui
 +msgid "Overlapping clips creates a crossfade"
 +msgstr "Sobrepor clipes cria uma transição (crossfade)"
++
++#. Catavan
++#: src/ui/configtimeline_ui.ui
++msgid "Show the X of the overlap while dragging:"
++msgstr "Mostrar o X da sobreposição ao arrastar:"
++
++#. Catavan
++#: src/ui/configtimeline_ui.ui
++msgid ""
++"While a clip is dragged, an X (the clip before fades out, the dragged one "
++"fades in) marks where the clips overlap. \"When an overlap starts\" shows it "
++"only on a new overlap; \"Always\" shows it over the crossfades the clips "
++"already have too"
++msgstr ""
++"Enquanto um clipe é arrastado, um X (o clipe anterior some, o arrastado "
++"aparece) marca onde os clipes se sobrepõem. \"Ao iniciar uma sobreposição\" "
++"mostra o X só numa sobreposição nova; \"Sempre\" mostra também sobre os "
++"crossfades que os clipes já têm"
++
++#. Catavan
++#: src/ui/configtimeline_ui.ui
++msgid "When an overlap starts"
++msgstr "Ao iniciar uma sobreposição"
++
++#. Catavan
++#: src/ui/configtimeline_ui.ui
++msgid "Never"
++msgstr "Nunca"
++
++#. Catavan
++#: src/ui/configtimeline_ui.ui
++msgid "Always"
++msgstr "Sempre"
 +
 +#. Catavan
 +#: src/ui/configtimeline_ui.ui
@@ -5136,6 +6144,41 @@
 +msgstr ""
 +"Arrastar numa parte vazia da timeline define a zona (entrada onde o arraste "
 +"começa, saída onde termina), como no Vegas."
++
++#. Catavan
++#: src/ui/configtimeline_ui.ui
++msgid "Free track layout (audio tracks below each video track)"
++msgstr "Trilhas livres (trilhas de áudio abaixo de cada trilha de vídeo)"
++
++#. Catavan
++#: src/ui/configtimeline_ui.ui
++msgid ""
++"Video and audio tracks keep the order you give them and can be mixed freely "
++"(Add Track and Move Track Up/Down accept any position). Dropping a clip with "
++"audio on a video track puts each audio stream on the audio tracks right below "
++"it, skipping those with a clip in the way, and creates the missing audio tracks"
++msgstr ""
++"As trilhas de vídeo e de áudio ficam na ordem que você der e podem ser "
++"intercaladas livremente (Adicionar trilha e Mover trilha para cima/baixo "
++"aceitam qualquer posição). Soltar um clipe com áudio numa trilha de vídeo põe "
++"cada faixa de áudio nas trilhas de áudio logo abaixo dela, pulando as que têm "
++"um clipe no caminho, e cria as trilhas de áudio que faltarem"
++
++#. Catavan
++#: src/kdenlivesettings.kcfg
++msgid ""
++"Video and audio tracks can be placed in any order; an audio/video clip dropped "
++"on a video track puts its audio on the free audio tracks right below it, "
++"creating the missing ones."
++msgstr ""
++"As trilhas de vídeo e de áudio podem ficar em qualquer ordem; um clipe de "
++"áudio e vídeo solto numa trilha de vídeo põe o áudio nas trilhas de áudio "
++"livres logo abaixo dela, criando as que faltarem."
++
++#. Catavan
++#: src/timeline2/view/qml/Timeline.qml src/timeline2/view/qml/TrackHead.qml
++msgid "New track"
++msgstr "Nova trilha"
 --- a/kdenlive-26.08.2/src/bin/model/markerlistmodel.hpp
 +++ b/kdenlive-26.08.2/src/bin/model/markerlistmodel.hpp
 @@ -99,8 +99,18 @@
@@ -5455,7 +6498,39 @@
      /** @brief Returns the number of same track transitions (mix) in this track */
 --- a/kdenlive-26.08.2/src/timeline2/model/trackmodel.cpp
 +++ b/kdenlive-26.08.2/src/timeline2/model/trackmodel.cpp
-@@ -2852,6 +2852,65 @@
+@@ -1111,8 +1111,14 @@
+         last_out = clips[i].first + cur_clip->getPlaytime();
+     }
+     int playtime = std::max(m_playlists[0].get_playtime(), m_playlists[1].get_playtime());
+-    if (!clips.empty() && playtime != clips.back().first + m_allClips[clips.back().second]->getPlaytime()) {
+-        qDebug() << "Error: playtime is " << playtime << " but was expected to be" << clips.back().first + m_allClips[clips.back().second]->getPlaytime();
++    // Catavan: the clip that starts last is not always the one that ends last (two clips can start on the same frame
++    // when the first one is entirely a crossfade, after a cut inside the crossfade)
++    int lastEnd = 0;
++    for (const auto &c : clips) {
++        lastEnd = std::max(lastEnd, c.first + m_allClips[c.second]->getPlaytime());
++    }
++    if (!clips.empty() && playtime != lastEnd) {
++        qDebug() << "Error: playtime is " << playtime << " but was expected to be" << lastEnd;
+         return false;
+     }
+ 
+@@ -2557,7 +2563,13 @@
+             transition.set_in_and_out(mixIn, mixOut);
+         }
+         if (auto ptr = m_parent.lock()) {
+-            ptr->getClipPtr(secondClipId)->setMixDuration(mixOut - mixIn);
++            std::shared_ptr<ClipModel> secondClip = ptr->getClipPtr(secondClipId);
++            if (mixOut > mixIn && secondClip->getMixCutPosition() >= mixOut - mixIn) {
++                // Catavan: the mix shrank past its cut, back in the middle
++                setMixDuration(secondClipId, mixOut - mixIn, (mixOut - mixIn) / 2);
++            } else {
++                secondClip->setMixDuration(mixOut - mixIn);
++            }
+             QModelIndex ix = ptr->makeClipIndexFromID(secondClipId);
+             Q_EMIT ptr->dataChanged(ix, ix, {TimelineModel::MixRole, TimelineModel::MixCutRole});
+             QModelIndex ix2 = ptr->makeClipIndexFromID(firstClip);
+@@ -2852,6 +2864,65 @@
      UPDATE_UNDO_REDO(local_redo, local_undo, undo, redo);
  }
  

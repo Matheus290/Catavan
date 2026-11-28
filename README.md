@@ -53,6 +53,10 @@ monitors behave.
   - trimming a clip edge ripples what comes after it;
   - in the *Clips and Markers* mode, markers move too, and regions (markers with a duration) follow what they mark:
     a region around the edit grows or shrinks with it.
+  - in the *Keep Sync* mode (the default), when deleting or shortening a clip pulls a track back, the clips grouped
+    with the pulled clips come along, and so on through their groups, only as far as the free space of all those
+    tracks allows. Deleting only the audio of a video, the next video stays in sync instead of losing its audio: if
+    there is no room on its video track, nothing moves. *Each Track Alone* pulls every track as far as it can.
 - **Free track layout.** Audio and video tracks can be in any order: Add Track puts an audio track above or below any
   video track (and the other way round), and Move Track Up/Down crosses tracks of the other kind. Drop a video with
   audio on a video track and its audio goes on the audio tracks right below it, one track per audio stream; a track

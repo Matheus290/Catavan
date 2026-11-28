@@ -472,7 +472,7 @@
      m_messageLabel = new StatusBarMessageLabel(this);
      m_messageLabel->setSizePolicy(QSizePolicy::MinimumExpanding, QSizePolicy::MinimumExpanding);
      connect(this, &MainWindow::displayMessage, m_messageLabel, &StatusBarMessageLabel::setMessage);
-@@ -1631,9 +1715,48 @@
+@@ -1631,9 +1715,62 @@
      addAction(QStringLiteral("insert_mode"), m_insertEditTool);
  
      KActionCategory *toolsActionCategory = new KActionCategory(i18n("Tools"), actionCollection());
@@ -508,6 +508,20 @@
 +    }
 +    (KdenliveSettings::autoRippleMarkers() ? rippleMarkers : rippleClips)->setChecked(true);
 +    connect(rippleMarkers, &QAction::toggled, this, [](bool checked) { KdenliveSettings::setAutoRippleMarkers(checked); });
++    // Catavan: pulling back keeps the grouped clips in sync, or each track moves alone
++    rippleModeMenu->addSeparator();
++    auto *rippleSyncModes = new QActionGroup(this);
++    QAction *rippleSync = rippleModeMenu->addAction(i18nc("@option Catavan auto ripple mode", "Keep Sync"));
++    rippleSync->setToolTip(i18nc("@info:tooltip Catavan", "Clips grouped with the pulled clips move along, as far as the free space allows"));
++    QAction *rippleTrackOnly = rippleModeMenu->addAction(i18nc("@option Catavan auto ripple mode", "Each Track Alone"));
++    rippleTrackOnly->setToolTip(i18nc("@info:tooltip Catavan", "Each track is pulled back as far as its own free space allows, even if grouped clips lose sync"));
++    rippleModeMenu->setToolTipsVisible(true);
++    for (QAction *a : {rippleSync, rippleTrackOnly}) {
++        a->setCheckable(true);
++        rippleSyncModes->addAction(a);
++    }
++    (KdenliveSettings::autoRippleSync() ? rippleSync : rippleTrackOnly)->setChecked(true);
++    connect(rippleSync, &QAction::toggled, this, [](bool checked) { KdenliveSettings::setAutoRippleSync(checked); });
 +    auto *autoRippleButton = new QToolButton(this);
 +    autoRippleButton->setDefaultAction(autoRipple);
 +    autoRippleButton->setPopupMode(QToolButton::MenuButtonPopup);
@@ -524,7 +538,7 @@
      addAction(QStringLiteral("ripple_tool"), m_buttonRippleTool, {}, toolsActionCategory);
      // addAction(QStringLiteral("roll_tool"), m_buttonRollTool, QKeySequence(), toolsActionCategory);
      addAction(QStringLiteral("slip_tool"), m_buttonSlipTool, {}, toolsActionCategory);
-@@ -2038,6 +2161,10 @@
+@@ -2038,6 +2175,10 @@
      addAction(QStringLiteral("cut_timeline_all_clips"), i18n("Cut All Clips"), this, SLOT(slotCutTimelineAllClips()),
                QIcon::fromTheme(QStringLiteral("edit-cut")), Qt::CTRL | Qt::SHIFT | Qt::Key_R);
  
@@ -535,7 +549,7 @@
      addAction(QStringLiteral("delete_timeline_clip"), i18n("Delete Selected Item"), this, SLOT(slotDeleteItem()),
                QIcon::fromTheme(QStringLiteral("edit-delete")), Qt::Key_Delete);
  
-@@ -2066,12 +2193,20 @@
+@@ -2066,12 +2207,20 @@
                                     QIcon::fromTheme(QStringLiteral("object-group")), Qt::CTRL | Qt::Key_G, clipActionCategory);
      // "G" as data means this action should only be available for multiple items selection
      groupClip->setData('G');
@@ -556,7 +570,7 @@
      ungroupClip->setEnabled(false);
  
      QAction *sentToSequence = addAction(QStringLiteral("send_sequence"), i18n("Create Sequence from Selection"), this, SLOT(slotCreateSequenceFromSelection()),
-@@ -2180,8 +2315,9 @@
+@@ -2180,8 +2329,9 @@
      disablePreview->setCheckable(true);
      addAction(QStringLiteral("disable_preview"), disablePreview);
  
@@ -567,7 +581,7 @@
      addAction(QStringLiteral("delete_sequence_marker"), i18n("Delete Timeline Marker"), this, SLOT(slotDeleteGuide()),
                QIcon::fromTheme(QStringLiteral("bookmark-remove")));
      addAction(QStringLiteral("delete_all_sequence_markers"), i18n("Delete All Timeline Markers"), this, SLOT(slotDeleteAllSequenceMarkers()),
-@@ -2837,7 +2973,7 @@
+@@ -2837,7 +2987,7 @@
      KShortcutsDialog *dialog = new KShortcutsDialog(KShortcutsEditor::AllActions, KShortcutsEditor::LetterShortcutsAllowed, this);
  
      KNSWidgets::Action *downloadKeybordSchemes =
@@ -576,7 +590,7 @@
      connect(downloadKeybordSchemes, &KNSWidgets::Action::dialogFinished, this, [&, dialog](const QList<KNSCore::Entry> &changedEntries) {
          if (changedEntries.count() > 0) {
              for (auto &entry : changedEntries) {
-@@ -2954,7 +3090,7 @@
+@@ -2954,7 +3104,7 @@
  {
      if (clean) {
          if (KMessageBox::warningContinueCancel(this,
@@ -585,7 +599,7 @@
                                                 i18nc("@title:window", "Reset Configuration")) != KMessageBox::Continue) {
              return;
          }
-@@ -2989,6 +3125,20 @@
+@@ -2989,6 +3139,20 @@
      m_buttonVideoThumbs->setChecked(KdenliveSettings::videothumbnails());
      m_buttonShowMarkers->setChecked(KdenliveSettings::showmarkers());
  
@@ -606,7 +620,7 @@
      // Update list of transcoding profiles
      buildDynamicActions();
      loadClipActions();
-@@ -3417,6 +3567,11 @@
+@@ -3417,6 +3581,11 @@
      getCurrentTimeline()->controller()->replaceClip();
  }
  
@@ -618,7 +632,7 @@
  void MainWindow::slotCutTimelineAllClips()
  {
      getCurrentTimeline()->controller()->cutAllClipsUnderCursor();
-@@ -5286,8 +5441,37 @@
+@@ -5286,8 +5455,37 @@
      clipboard->setText(debuginfo);
  }
  
@@ -656,7 +670,7 @@
      switch (event->type()) {
      case QEvent::ShortcutOverride:
          if (static_cast<QKeyEvent *>(event)->key() == Qt::Key_Escape) {
-@@ -5548,8 +5732,8 @@
+@@ -5548,8 +5746,8 @@
          return;
      }
      if (KdenliveSettings::checkForUpdate()) {
@@ -679,7 +693,7 @@
      </entry>
  
      <entry name="renderInterp" type="String">
-@@ -427,6 +428,161 @@
+@@ -427,6 +428,166 @@
        <default>true</default>
      </entry>
  
@@ -720,6 +734,11 @@
 +
 +    <entry name="autoRippleMarkers" type="Bool">
 +      <label>Auto Ripple also moves the timeline markers.</label>
++      <default>true</default>
++    </entry>
++
++    <entry name="autoRippleSync" type="Bool">
++      <label>Auto Ripple keeps grouped clips in sync: when pulling back, the tracks holding clips of the same group move together, as far as the free space of all of them allows (otherwise each track moves alone).</label>
 +      <default>true</default>
 +    </entry>
 +
@@ -841,7 +860,7 @@
      <entry name="normalizechannels" type="Bool">
        <label>Normalize audio channels in thumbnails.</label>
        <default>true</default>
-@@ -451,7 +607,8 @@
+@@ -451,7 +612,8 @@
  
      <entry name="pauseonseek" type="Bool">
        <label>Pause playback when seeking.</label>
@@ -851,7 +870,7 @@
      </entry>
  
      <entry name="rewindOnStop" type="Bool">
-@@ -672,7 +829,7 @@
+@@ -672,7 +834,7 @@
      </entry>
  
      <entry name="kdenliverendererpath" type="Path">
@@ -860,7 +879,7 @@
        <default></default>
      </entry>
  
-@@ -723,13 +880,14 @@
+@@ -723,13 +885,14 @@
      </entry>
  
      <entry name="maxcachesize" type="Int">
@@ -877,7 +896,7 @@
      </entry>
  
      <entry name="usePowerManagement" type="Bool">
-@@ -738,7 +896,7 @@
+@@ -738,7 +901,7 @@
      </entry>
  
      <entry name="lastCacheCheck" type="DateTime">
@@ -886,7 +905,7 @@
        <default></default>
      </entry>
  
-@@ -1109,7 +1267,8 @@
+@@ -1109,7 +1272,8 @@
  
      <entry name="timelinemousezoomonplayhead" type="Bool">
        <label>Mouse zoom on timeline based on playhead position, not mouse position.</label>
@@ -896,7 +915,7 @@
      </entry>
  
      <entry name="transitionfollowcursor" type="Bool">
-@@ -1480,15 +1639,15 @@
+@@ -1480,15 +1644,15 @@
        <default>true</default>
      </entry>
      <entry name="lastSeenVersionMajor" type="Int">
@@ -2267,7 +2286,7 @@
 +        <p>Free track layout: audio and video tracks in any order, and a video dropped on the timeline puts its audio
 +          streams on the tracks below it, creating the missing ones, with a preview while dragging. Waveforms now
 +          match what is heard for recordings whose video starts after their audio, and stay stable while trimming.
-+          Cutting inside a crossfade no longer breaks the track.</p>
++          Cutting inside a crossfade no longer breaks the track. Auto Ripple keeps grouped clips in sync.</p>
        </description>
      </release>
 -    <release version="26.04.3" date="2026-07-02"/>
@@ -21250,7 +21269,7 @@
  "Apenas para usuários avançados, pois você terá que configurar tudo "
  "corretamente por conta própria."
  
-@@ -47932,3 +47932,576 @@
+@@ -47932,3 +47932,606 @@
  #~ msgctxt "@action:button"
  #~ msgid "Confirm"
  #~ msgstr "Confirmar"
@@ -21284,6 +21303,36 @@
 +msgctxt "@option Catavan auto ripple mode"
 +msgid "Clips and Markers"
 +msgstr "Clipes e marcadores"
++
++#. Catavan
++#: src/mainwindow.cpp
++msgctxt "@option Catavan auto ripple mode"
++msgid "Keep Sync"
++msgstr "Manter sincronia"
++
++#. Catavan
++#: src/mainwindow.cpp
++msgctxt "@option Catavan auto ripple mode"
++msgid "Each Track Alone"
++msgstr "Somente a trilha"
++
++#. Catavan
++#: src/mainwindow.cpp
++msgctxt "@info:tooltip Catavan"
++msgid "Clips grouped with the pulled clips move along, as far as the free space allows"
++msgstr "Os clipes agrupados com os clipes puxados vão junto, até onde houver espaço livre"
++
++#. Catavan
++#: src/mainwindow.cpp
++msgctxt "@info:tooltip Catavan"
++msgid "Each track is pulled back as far as its own free space allows, even if grouped clips lose sync"
++msgstr "Cada trilha é puxada até onde o seu próprio espaço livre permite, mesmo que clipes agrupados percam a sincronia"
++
++#. Catavan
++#: src/timeline2/view/timelinecontroller.cpp
++msgctxt "@info:status Catavan"
++msgid "Ripple limited to keep the grouped clips in sync"
++msgstr "Ripple limitado para manter a sincronia dos clipes agrupados"
 +
 +#. Catavan
 +#: src/mainwindow.cpp
