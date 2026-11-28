@@ -1,0 +1,4 @@
+# Catavan: the audio waveform no longer changes while an edge is dragged (clips with a speed other than 1): peaks anchored
+# to their absolute source position, exact in point.
+kdenlive-26.08.2/src/timeline2/view/qml/timelinewaveform.cpp
+kdenlive-26.08.2/src/timeline2/view/qml/ClipAudioThumbs.qml

@@ -25,7 +25,7 @@
  # Get current version.
  set(KDENLIVE_VERSION_STRING "${KDENLIVE_VERSION}")
 +# Catavan: version of the fork
-+set(CATAVAN_VERSION "0.2.0")
++set(CATAVAN_VERSION "0.3.0")
 +# Catavan: application ID (desktop file, metainfo, Wayland app id); also written in data/catavan.notifyrc,
 +# data/org.kde.kdenlive.desktop (X-DBUS-ServiceName) and data/org.kde.kdenlive.appdata.xml
 +set(CATAVAN_APP_ID "com.hexoby.Catavan")
@@ -382,7 +382,16 @@
  
      // rebuild timeline clip menu
      m_timelineTabs->buildClipMenu();
-@@ -1415,7 +1432,10 @@
+@@ -1308,6 +1325,8 @@
+     clipTypeGroup->addAction(splitView);
+     clipTypeGroup->addAction(splitView2);
+     connect(clipTypeGroup, &QActionGroup::triggered, this, &MainWindow::slotUpdateTimelineView);
++    // Catavan: with the free track layout the tracks keep their real order, these view modes do not apply
++    clipTypeGroup->setEnabled(!KdenliveSettings::freeTrackLayout());
+ 
+     // Create audio waveform zoom actions
+     m_audioZoomIn = new QAction(QIcon::fromTheme(QStringLiteral("zoom-in")), i18n("Zoom In Audio Waveforms"), this);
+@@ -1415,7 +1434,10 @@
      QAction *sameTrack = new QAction(QIcon::fromTheme(QStringLiteral("composite-track-preview")), i18n("Mix Clips"), this);
      sameTrack->setWhatsThis(
          xi18nc("@info:whatsthis", "Creates a same-track transition between the selected clip and the adjacent one closest to the playhead."));
@@ -394,7 +403,7 @@
      connect(sameTrack, &QAction::triggered, this, [this]() { getCurrentTimeline()->controller()->mixClip(); });
  
      // toolbar->setToolButtonStyle(Qt::ToolButtonIconOnly);
-@@ -1615,6 +1635,68 @@
+@@ -1615,6 +1637,68 @@
  
      int small = style()->pixelMetric(QStyle::PM_SmallIconSize);
      statusBar()->setMaximumHeight(2 * small);
@@ -463,7 +472,7 @@
      m_messageLabel = new StatusBarMessageLabel(this);
      m_messageLabel->setSizePolicy(QSizePolicy::MinimumExpanding, QSizePolicy::MinimumExpanding);
      connect(this, &MainWindow::displayMessage, m_messageLabel, &StatusBarMessageLabel::setMessage);
-@@ -1631,9 +1713,48 @@
+@@ -1631,9 +1715,48 @@
      addAction(QStringLiteral("insert_mode"), m_insertEditTool);
  
      KActionCategory *toolsActionCategory = new KActionCategory(i18n("Tools"), actionCollection());
@@ -515,7 +524,7 @@
      addAction(QStringLiteral("ripple_tool"), m_buttonRippleTool, {}, toolsActionCategory);
      // addAction(QStringLiteral("roll_tool"), m_buttonRollTool, QKeySequence(), toolsActionCategory);
      addAction(QStringLiteral("slip_tool"), m_buttonSlipTool, {}, toolsActionCategory);
-@@ -2038,6 +2159,10 @@
+@@ -2038,6 +2161,10 @@
      addAction(QStringLiteral("cut_timeline_all_clips"), i18n("Cut All Clips"), this, SLOT(slotCutTimelineAllClips()),
                QIcon::fromTheme(QStringLiteral("edit-cut")), Qt::CTRL | Qt::SHIFT | Qt::Key_R);
  
@@ -526,7 +535,7 @@
      addAction(QStringLiteral("delete_timeline_clip"), i18n("Delete Selected Item"), this, SLOT(slotDeleteItem()),
                QIcon::fromTheme(QStringLiteral("edit-delete")), Qt::Key_Delete);
  
-@@ -2066,12 +2191,20 @@
+@@ -2066,12 +2193,20 @@
                                     QIcon::fromTheme(QStringLiteral("object-group")), Qt::CTRL | Qt::Key_G, clipActionCategory);
      // "G" as data means this action should only be available for multiple items selection
      groupClip->setData('G');
@@ -547,7 +556,7 @@
      ungroupClip->setEnabled(false);
  
      QAction *sentToSequence = addAction(QStringLiteral("send_sequence"), i18n("Create Sequence from Selection"), this, SLOT(slotCreateSequenceFromSelection()),
-@@ -2180,8 +2313,9 @@
+@@ -2180,8 +2315,9 @@
      disablePreview->setCheckable(true);
      addAction(QStringLiteral("disable_preview"), disablePreview);
  
@@ -558,7 +567,7 @@
      addAction(QStringLiteral("delete_sequence_marker"), i18n("Delete Timeline Marker"), this, SLOT(slotDeleteGuide()),
                QIcon::fromTheme(QStringLiteral("bookmark-remove")));
      addAction(QStringLiteral("delete_all_sequence_markers"), i18n("Delete All Timeline Markers"), this, SLOT(slotDeleteAllSequenceMarkers()),
-@@ -2837,7 +2971,7 @@
+@@ -2837,7 +2973,7 @@
      KShortcutsDialog *dialog = new KShortcutsDialog(KShortcutsEditor::AllActions, KShortcutsEditor::LetterShortcutsAllowed, this);
  
      KNSWidgets::Action *downloadKeybordSchemes =
@@ -567,7 +576,7 @@
      connect(downloadKeybordSchemes, &KNSWidgets::Action::dialogFinished, this, [&, dialog](const QList<KNSCore::Entry> &changedEntries) {
          if (changedEntries.count() > 0) {
              for (auto &entry : changedEntries) {
-@@ -2954,7 +3088,7 @@
+@@ -2954,7 +3090,7 @@
  {
      if (clean) {
          if (KMessageBox::warningContinueCancel(this,
@@ -576,7 +585,28 @@
                                                 i18nc("@title:window", "Reset Configuration")) != KMessageBox::Continue) {
              return;
          }
-@@ -3417,6 +3551,11 @@
+@@ -2989,6 +3125,20 @@
+     m_buttonVideoThumbs->setChecked(KdenliveSettings::videothumbnails());
+     m_buttonShowMarkers->setChecked(KdenliveSettings::showmarkers());
+ 
++    // Catavan: free track layout switched, show the tracks in their new order
++    static bool freeTrackLayout = KdenliveSettings::freeTrackLayout();
++    if (freeTrackLayout != KdenliveSettings::freeTrackLayout()) {
++        freeTrackLayout = KdenliveSettings::freeTrackLayout();
++        for (const char *name : {"timeline_view_split", "timeline_view_split_reverse", "timeline_mixed_view"}) {
++            if (QAction *viewAction = actionCollection()->action(QLatin1String(name))) {
++                viewAction->setEnabled(!freeTrackLayout);
++            }
++        }
++        if (getCurrentTimeline() && getCurrentTimeline()->model()) {
++            getCurrentTimeline()->model()->_resetView();
++        }
++    }
++
+     // Update list of transcoding profiles
+     buildDynamicActions();
+     loadClipActions();
+@@ -3417,6 +3567,11 @@
      getCurrentTimeline()->controller()->replaceClip();
  }
  
@@ -588,7 +618,7 @@
  void MainWindow::slotCutTimelineAllClips()
  {
      getCurrentTimeline()->controller()->cutAllClipsUnderCursor();
-@@ -5286,8 +5425,37 @@
+@@ -5286,8 +5441,37 @@
      clipboard->setText(debuginfo);
  }
  
@@ -626,7 +656,7 @@
      switch (event->type()) {
      case QEvent::ShortcutOverride:
          if (static_cast<QKeyEvent *>(event)->key() == Qt::Key_Escape) {
-@@ -5548,8 +5716,8 @@
+@@ -5548,8 +5732,8 @@
          return;
      }
      if (KdenliveSettings::checkForUpdate()) {
@@ -649,7 +679,7 @@
      </entry>
  
      <entry name="renderInterp" type="String">
-@@ -427,6 +428,156 @@
+@@ -427,6 +428,161 @@
        <default>true</default>
      </entry>
  
@@ -706,6 +736,11 @@
 +    <entry name="rippleTrimLive" type="Bool">
 +      <label>Auto Ripple: the following clips move while dragging a clip edge (otherwise only when the mouse is released).</label>
 +      <default>false</default>
++    </entry>
++
++    <entry name="freeTrackLayout" type="Bool">
++      <label>Video and audio tracks can be placed in any order; an audio/video clip dropped on a video track puts its audio on the free audio tracks right below it, creating the missing ones.</label>
++      <default>true</default>
 +    </entry>
 +
 +    <entry name="dropPushesClips" type="Bool">
@@ -806,7 +841,7 @@
      <entry name="normalizechannels" type="Bool">
        <label>Normalize audio channels in thumbnails.</label>
        <default>true</default>
-@@ -451,7 +602,8 @@
+@@ -451,7 +607,8 @@
  
      <entry name="pauseonseek" type="Bool">
        <label>Pause playback when seeking.</label>
@@ -816,7 +851,7 @@
      </entry>
  
      <entry name="rewindOnStop" type="Bool">
-@@ -672,7 +824,7 @@
+@@ -672,7 +829,7 @@
      </entry>
  
      <entry name="kdenliverendererpath" type="Path">
@@ -825,7 +860,7 @@
        <default></default>
      </entry>
  
-@@ -723,13 +875,14 @@
+@@ -723,13 +880,14 @@
      </entry>
  
      <entry name="maxcachesize" type="Int">
@@ -842,7 +877,7 @@
      </entry>
  
      <entry name="usePowerManagement" type="Bool">
-@@ -738,7 +891,7 @@
+@@ -738,7 +896,7 @@
      </entry>
  
      <entry name="lastCacheCheck" type="DateTime">
@@ -851,7 +886,7 @@
        <default></default>
      </entry>
  
-@@ -1109,7 +1262,8 @@
+@@ -1109,7 +1267,8 @@
  
      <entry name="timelinemousezoomonplayhead" type="Bool">
        <label>Mouse zoom on timeline based on playhead position, not mouse position.</label>
@@ -861,7 +896,7 @@
      </entry>
  
      <entry name="transitionfollowcursor" type="Bool">
-@@ -1480,15 +1634,15 @@
+@@ -1480,15 +1639,15 @@
        <default>true</default>
      </entry>
      <entry name="lastSeenVersionMajor" type="Int">
@@ -1560,7 +1595,7 @@
 +install(FILES kdenlive_render.1 DESTINATION ${KDE_INSTALL_MANDIR}/man1 RENAME catavan_render.1)
 --- a/kdenlive-26.08.2/data/org.kde.kdenlive.appdata.xml
 +++ b/kdenlive-26.08.2/data/org.kde.kdenlive.appdata.xml
-@@ -1,1121 +1,43 @@
+@@ -1,1121 +1,51 @@
  <?xml version="1.0" encoding="utf-8"?>
 +<!-- Catavan: own metainfo (the Kdenlive one describes the official KDE application) -->
  <component type="desktop-application">
@@ -1969,7 +2004,7 @@
 -    <release version="26.08.1" date="2026-09-10"/>
 -    <release version="26.08.0" date="2026-08-20">
 -      <url>https://kdenlive.org/news/releases/26.08.0/</url>
-+    <release version="0.2.0" date="2026-11-05">
++    <release version="0.3.0" date="2026-11-28">
        <description>
 -        <p>Mostly a bugfix and usability release, here are some of the improvements</p>
 -        <p xml:lang="ar">يُعد هذا الإصدار في الأساس إصدارًا لإصلاح الأخطاء وتحسين سهولة الاستخدام، وفيما يلي بعض التحسينات</p>
@@ -2229,8 +2264,10 @@
 -          <li xml:lang="tr">Başlıkçı: Bir zaman akışı başlığını düzenlerken, yalnızca bunda değişiklik yapabilmek için onu yeni bir kova başlığı olarak kaydetmeye olanak tanı</li>
 -          <li xml:lang="uk">Титрування: при редагуванні титрів на монтажному столі уможливлено зберігання титрів як новий титр контейнера для спрощення внесення змін саме до нього</li>
 -        </ul>
-+        <p>Timeline fixes for grouped clips and crossfades, crossfades that follow the drag while clips are moved,
-+          and a fix for fractional playback speeds with deinterlaced clips.</p>
++        <p>Free track layout: audio and video tracks in any order, and a video dropped on the timeline puts its audio
++          streams on the tracks below it, creating the missing ones, with a preview while dragging. Waveforms now
++          match what is heard for recordings whose video starts after their audio, and stay stable while trimming.
++          Cutting inside a crossfade no longer breaks the track.</p>
        </description>
      </release>
 -    <release version="26.04.3" date="2026-07-02"/>
@@ -2304,7 +2341,7 @@
 -      <url>https://kdenlive.org/news/releases/24.02.2/</url>
 -    </release>
 -    <release version="24.02.1" date="2024-03-21">
-+    <release version="0.1.0" date="2026-10-22">
++    <release version="0.2.0" date="2026-11-05">
        <description>
 -        <p>This is the first bugfix release for the 24.02 version. Some of the most noteworthy fixes:</p>
 -        <p xml:lang="ar">هذا هو الإصدار الأول لإصلاح العيوب للإصدار 24.02. بعض أبرز الإصلاحات:</p>
@@ -2455,15 +2492,20 @@
 -          <li xml:lang="uk">Виправлено кілька проблем із субтитрами (кілька доріжок субтитрів неправильно зберігалися або показувалися)</li>
 -          <li xml:lang="zh-CN">修复字幕相关的多个问题 (多条字幕轨道未正确保存或显示) </li>
 -        </ul>
-+        <p>First version, based on Kdenlive 26.08.2 and MLT 7.42.0.</p>
++        <p>Timeline fixes for grouped clips and crossfades, crossfades that follow the drag while clips are moved,
++          and a fix for fractional playback speeds with deinterlaced clips.</p>
        </description>
 -      <url>https://kdenlive.org/news/releases/24.02.1/</url>
--    </release>
+     </release>
 -    <release version="24.02.0" date="2024-02-28">
 -      <url>https://kdenlive.org/news/releases/24.02.0/</url>
 -    </release>
 -    <release version="23.08.5" date="2024-02-15">
 -      <url>https://kdenlive.org/news/releases/23.08.5/</url>
++    <release version="0.1.0" date="2026-10-22">
++      <description>
++        <p>First version, based on Kdenlive 26.08.2 and MLT 7.42.0.</p>
++      </description>
      </release>
    </releases>
 -  <url type="homepage">https://kdenlive.org/?mtm_campaign=appstream_data&amp;mtm_kwd=homepage</url>
@@ -21208,7 +21250,7 @@
  "Apenas para usuários avançados, pois você terá que configurar tudo "
  "corretamente por conta própria."
  
-@@ -47932,3 +47932,541 @@
+@@ -47932,3 +47932,576 @@
  #~ msgctxt "@action:button"
  #~ msgid "Confirm"
  #~ msgstr "Confirmar"
@@ -21750,6 +21792,41 @@
 +msgstr ""
 +"Arrastar numa parte vazia da timeline define a zona (entrada onde o arraste "
 +"começa, saída onde termina), como no Vegas."
++
++#. Catavan
++#: src/ui/configtimeline_ui.ui
++msgid "Free track layout (audio tracks below each video track)"
++msgstr "Trilhas livres (trilhas de áudio abaixo de cada trilha de vídeo)"
++
++#. Catavan
++#: src/ui/configtimeline_ui.ui
++msgid ""
++"Video and audio tracks keep the order you give them and can be mixed freely "
++"(Add Track and Move Track Up/Down accept any position). Dropping a clip with "
++"audio on a video track puts each audio stream on the audio tracks right below "
++"it, skipping those with a clip in the way, and creates the missing audio tracks"
++msgstr ""
++"As trilhas de vídeo e de áudio ficam na ordem que você der e podem ser "
++"intercaladas livremente (Adicionar trilha e Mover trilha para cima/baixo "
++"aceitam qualquer posição). Soltar um clipe com áudio numa trilha de vídeo põe "
++"cada faixa de áudio nas trilhas de áudio logo abaixo dela, pulando as que têm "
++"um clipe no caminho, e cria as trilhas de áudio que faltarem"
++
++#. Catavan
++#: src/kdenlivesettings.kcfg
++msgid ""
++"Video and audio tracks can be placed in any order; an audio/video clip dropped "
++"on a video track puts its audio on the free audio tracks right below it, "
++"creating the missing ones."
++msgstr ""
++"As trilhas de vídeo e de áudio podem ficar em qualquer ordem; um clipe de "
++"áudio e vídeo solto numa trilha de vídeo põe o áudio nas trilhas de áudio "
++"livres logo abaixo dela, criando as que faltarem."
++
++#. Catavan
++#: src/timeline2/view/qml/Timeline.qml src/timeline2/view/qml/TrackHead.qml
++msgid "New track"
++msgstr "Nova trilha"
 --- a/kdenlive-26.08.2/src/dialogs/renderwidget.cpp
 +++ b/kdenlive-26.08.2/src/dialogs/renderwidget.cpp
 @@ -524,7 +524,7 @@

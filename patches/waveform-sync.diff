@@ -1,0 +1,426 @@
+--- a/kdenlive-26.08.2/src/jobs/audiolevels/generators.cpp
++++ b/kdenlive-26.08.2/src/jobs/audiolevels/generators.cpp
+@@ -132,7 +132,8 @@
+ }
+ 
+ QVector<int16_t> generateLibav(const size_t streamIdx, const QString &uri, const size_t MLTlengthInFrames, const double MLTfps,
+-                               const std::function<void(int progress, const QVector<int16_t> &levels)> &progressCallback, const QAtomicInt &isCanceled)
++                               const std::function<void(int progress, const QVector<int16_t> &levels)> &progressCallback, const QAtomicInt &isCanceled,
++                               int videoIdx)
+ {
+     qDebug() << "Generating audio levels for stream" << streamIdx << "of" << uri << "using libav";
+     QElapsedTimer timer;
+@@ -160,6 +161,8 @@
+     AVSampleFormat src_sample_fmt, dst_sample_fmt;
+     AVChannelLayout *src_ch_layout, *dst_ch_layout;
+     AVAudioFifo *fifo = nullptr;
++    // Catavan: samples to drop at the start (> 0) or silence to add before the audio (< 0), see below
++    int64_t startOffsetSamples = 0;
+ 
+     // Open file
+     ret = avformat_open_input(&fmt_ctx, uri.toLocal8Bit().data(), nullptr, nullptr);
+@@ -181,12 +184,29 @@
+     // Find and open codec for requested stream
+     stream = fmt_ctx->streams[streamIdx];
+ 
+-    // check for delay
+-    if (stream->start_time > 0) {
+-        // TODO: Handle delay in our libav code
+-        // Stream with a delay, not currently handled in our avformat code, switch to MLT
+-        qWarning() << "Stream with delay, switching to MLT" << streamIdx;
+-        goto cleanup;
++    // Catavan: start offset. MLT (producer_avformat) subtracts the first video timestamp from the audio timestamps
++    // when the clip has video, so frame 0 plays the audio found at the start of the video, not at the start of the
++    // audio stream (a phone recording had its video starting 0.2 s after its audio: the waveform was drawn 0.2 s
++    // late compared to what was heard). Without video the audio timestamps are used as they are (reference 0).
++    {
++        double referenceSec = 0.;
++        if (videoIdx >= 0 && videoIdx < int(fmt_ctx->nb_streams)) {
++            const AVStream *vStream = fmt_ctx->streams[videoIdx];
++            if (vStream->codecpar->codec_type == AVMEDIA_TYPE_VIDEO && vStream->start_time != AV_NOPTS_VALUE) {
++                referenceSec = vStream->start_time * av_q2d(vStream->time_base);
++            }
++        }
++        const double audioStartSec = stream->start_time != AV_NOPTS_VALUE ? stream->start_time * av_q2d(stream->time_base) : 0.;
++        startOffsetSamples = llround((referenceSec - audioStartSec) * stream->codecpar->sample_rate);
++        if (startOffsetSamples < 0) {
++            // Audio starting after the reference (upstream: "stream with delay"): MLT does not add the exact
++            // silence (a 0.2 s delay played 0.072 s early), so the MLT generator, which plays it the same way
++            qWarning() << "Stream with delay, switching to MLT" << streamIdx;
++            goto cleanup;
++        }
++        if (startOffsetSamples > 0) {
++            qDebug() << "Audio levels start offset" << startOffsetSamples << "samples for stream" << streamIdx;
++        }
+     }
+ 
+     // Set discard flag for all streams except our target audio stream to reduce unnecessary I/O operations
+@@ -309,8 +329,19 @@
+                 goto cleanup;
+             }
+ 
++            // Catavan: drop the samples before the reference (interleaved s16, a single plane)
++            if (startOffsetSamples > 0) {
++                const int dropped = int(std::min<int64_t>(startOffsetSamples, dst_nb_samples));
++                startOffsetSamples -= dropped;
++                if (dropped == dst_nb_samples) {
++                    continue;
++                }
++                void *kept = buf[0] + size_t(dropped) * dst_nb_channels * sizeof(int16_t);
++                ret = av_audio_fifo_write(fifo, &kept, dst_nb_samples - dropped);
++            } else {
+             // Write the buffer into the fifo (grows automatically if needed)
+             ret = av_audio_fifo_write(fifo, reinterpret_cast<void **>(buf), dst_nb_samples);
++            }
+             if (ret < 0) {
+                 qWarning() << "Failed to write samples to audio fifo:" << av_err2string(ret);
+                 levels.clear();
+--- a/kdenlive-26.08.2/src/jobs/audiolevels/generators.h
++++ b/kdenlive-26.08.2/src/jobs/audiolevels/generators.h
+@@ -50,7 +50,11 @@
+  * @param MLTfps frames per second
+  * @param progressCallback process callback function
+  * @param isCanceled task cancelled semaphore, 0 = not cancelled, 1 = cancelled
++ * @param videoIdx video stream index used by the clip (-1: none). Catavan: MLT starts the clip at the first video
++ *        timestamp, so the levels start there too (otherwise the waveform is shifted from what is heard); an audio
++ *        stream starting after it returns empty levels (MLT generator, as upstream for a delayed stream)
+  * @return the computed audio levels
+  */
+ QVector<int16_t> generateLibav(size_t streamIdx, const QString &uri, size_t MLTlengthInFrames, double MLTfps,
+-                               const std::function<void(int progress, const QVector<int16_t> &levels)> &progressCallback, const QAtomicInt &isCanceled);
++                               const std::function<void(int progress, const QVector<int16_t> &levels)> &progressCallback, const QAtomicInt &isCanceled,
++                               int videoIdx = -1);
+--- a/kdenlive-26.08.2/src/jobs/audiolevels/audiolevelstask.cpp
++++ b/kdenlive-26.08.2/src/jobs/audiolevels/audiolevelstask.cpp
+@@ -180,7 +180,9 @@
+             // if the resource is a media file, we can use libav for speed
+             const auto fps = producer->get_fps();
+             const QString res = qstrdup(producer->get("resource"));
+-            levels = generateLibav(streamIdx.key(), res, lengthInFrames, fps, clbk, m_isCanceled);
++            // Catavan: the video stream the clip uses, where MLT starts the clip
++            const int videoIdx = producer->property_exists("video_index") ? producer->get_int("video_index") : -1;
++            levels = generateLibav(streamIdx.key(), res, lengthInFrames, fps, clbk, m_isCanceled, videoIdx);
+         }
+ 
+         if (!m_isCanceled && levels.empty()) {
+--- a/kdenlive-26.08.2/src/bin/projectclip.cpp
++++ b/kdenlive-26.08.2/src/bin/projectclip.cpp
+@@ -221,6 +221,7 @@
+         m_audioProducers.clear();
+         m_videoProducers.clear();
+         m_timewarpProducers.clear();
++        m_sharedTimewarpProducers.clear();
+     }
+ }
+ 
+@@ -689,6 +690,7 @@
+         m_audioProducers.clear();
+         m_videoProducers.clear();
+         m_timewarpProducers.clear();
++        m_sharedTimewarpProducers.clear();
+     }
+     Q_EMIT refreshPropertiesPanel();
+     if (hasLimitedDuration()) {
+@@ -962,8 +964,57 @@
+     return -1;
+ }
+ 
++QString ProjectClip::sharedTimewarpKey(int trackId, PlaylistState::ClipState state, int audioStream, double speed, bool secondPlaylist,
++                                       const TimeWarpInfo &timeremapInfo, int pitchMode) const
++{
++    // Sequences and playlists keep a producer per clip (their resources are handled per producer), as time remapping
++    if (!KdenliveSettings::shareSpeedProducers() || pitchMode < 0 || timeremapInfo.enableRemap || m_clipType == ClipType::Timeline ||
++        m_clipType == ClipType::Playlist || m_clipStatus == FileStatus::StatusMissing) {
++        return QString();
++    }
++    return QStringLiteral("%1#%2#%3#%4#%5#%6")
++        .arg(trackId)
++        .arg(secondPlaylist ? 1 : 0)
++        .arg(int(state))
++        .arg(audioStream)
++        .arg(QString::number(speed, 'g', 15))
++        .arg(pitchMode);
++}
++
++bool ProjectClip::timewarpProducerShared(const std::shared_ptr<Mlt::Producer> &producer, int clipId) const
++{
++    for (const auto &p : m_timewarpProducers) {
++        if (p.first != clipId && p.second && p.second->get_producer() == producer->get_producer()) {
++            return true;
++        }
++    }
++    return false;
++}
++
++void ProjectClip::releaseTimewarpProducer(int clipId)
++{
++    auto it = m_timewarpProducers.find(clipId);
++    if (it == m_timewarpProducers.end()) {
++        return;
++    }
++    std::shared_ptr<Mlt::Producer> producer = it->second;
++    m_timewarpProducers.erase(it);
++    if (!producer || timewarpProducerShared(producer, -1)) {
++        // Other clips still use it
++        return;
++    }
++    m_effectStack->removeService(producer);
++    for (auto shared = m_sharedTimewarpProducers.begin(); shared != m_sharedTimewarpProducers.end();) {
++        if (shared->second && shared->second->get_producer() == producer->get_producer()) {
++            shared = m_sharedTimewarpProducers.erase(shared);
++        } else {
++            ++shared;
++        }
++    }
++}
++
+ std::shared_ptr<Mlt::Producer> ProjectClip::getTimelineProducer(int trackId, int clipId, PlaylistState::ClipState state, int audioStream, double speed,
+-                                                                bool secondPlaylist, const TimeWarpInfo timeremapInfo)
++                                                                bool secondPlaylist, const TimeWarpInfo timeremapInfo, int pitchMode)
+ {
+     if (!m_masterProducer) {
+         return nullptr;
+@@ -1000,10 +1051,8 @@
+             }
+             return prod;
+         }
+-        if (m_timewarpProducers.count(clipId) > 0) {
+-            m_effectStack->removeService(m_timewarpProducers[clipId]);
+-            m_timewarpProducers.erase(clipId);
+-        }
++        // Catavan: releaseTimewarpProducer keeps the bin effects on a producer other clips still use
++        releaseTimewarpProducer(clipId);
+         if (state == PlaylistState::AudioOnly) {
+             // We need to get an audio producer, if none exists
+             // second playlist producers use negative trackId
+@@ -1097,7 +1146,28 @@
+     }
+ 
+     // For timewarp clips, we keep one separate producer for each clip.
++    // Catavan (shareSpeedProducers): or one producer for the clips with the same speed, pitch, state and stream on a track
++    // (each one opened a decoder: a project cut in many pieces at 1.1x used many GB)
++    const QString sharedKey = sharedTimewarpKey(trackId, state, audioStream, speed, secondPlaylist, timeremapInfo, pitchMode);
++    if (!sharedKey.isEmpty()) {
++        auto shared = m_sharedTimewarpProducers.find(sharedKey);
++        if (shared != m_sharedTimewarpProducers.end() && shared->second && shared->second->is_valid()) {
++            std::shared_ptr<Mlt::Producer> sharedProducer = shared->second;
++            auto own = m_timewarpProducers.find(clipId);
++            if (own == m_timewarpProducers.end() || !own->second || own->second->get_producer() != sharedProducer->get_producer()) {
++                releaseTimewarpProducer(clipId);
++                m_timewarpProducers[clipId] = sharedProducer;
++            }
++            return std::shared_ptr<Mlt::Producer>(sharedProducer->cut());
++        }
++        // A new shared producer: the clip leaves the one it had
++        releaseTimewarpProducer(clipId);
++    }
+     std::shared_ptr<Mlt::Producer> warpProducer;
++    if (m_timewarpProducers.count(clipId) > 0 && timewarpProducerShared(m_timewarpProducers[clipId], clipId)) {
++        // Catavan: shared with other clips, this clip gets its own producer
++        m_timewarpProducers.erase(clipId);
++    }
+     if (m_timewarpProducers.count(clipId) > 0) {
+         // remove in all cases, we add it unconditionally anyways
+         m_effectStack->removeService(m_timewarpProducers[clipId]);
+@@ -1203,6 +1273,9 @@
+     }
+     m_timewarpProducers[clipId] = warpProducer;
+     m_effectStack->addService(m_timewarpProducers[clipId]);
++    if (!sharedKey.isEmpty()) {
++        m_sharedTimewarpProducers[sharedKey] = warpProducer;
++    }
+     return std::shared_ptr<Mlt::Producer>(warpProducer->cut());
+ }
+ 
+@@ -1243,8 +1316,9 @@
+             // we already have a clip that shares the same master
+             if (state != PlaylistState::Disabled || timeWarp || !remapInfo.timeMapData.isEmpty()) {
+                 // In that case, we must create copies
+-                std::shared_ptr<Mlt::Producer> prod(
+-                    getTimelineProducer(tid, clipId, state, master->parent().get_int("audio_index"), speed, secondPlaylist, remapInfo)->cut(in, out));
++                std::shared_ptr<Mlt::Producer> prod(getTimelineProducer(tid, clipId, state, master->parent().get_int("audio_index"), speed, secondPlaylist,
++                                                                        remapInfo, ClipModel::pitchCompensationOf(master->parent()))
++                                                        ->cut(in, out));
+                 return {prod, false};
+             }
+             if (state == PlaylistState::Disabled) {
+@@ -1264,6 +1338,16 @@
+             master->parent().set("_loaded", 1);
+             if (timeWarp || !remapInfo.timeMapData.isEmpty()) {
+                 QString resource = master->parent().get("resource");
++                // Catavan (shareSpeedProducers): a clip with the same speed on this track already has a producer, share it
++                const int pitchMode = timeWarp ? ClipModel::pitchCompensationOf(master->parent()) : -1;
++                const QString sharedKey =
++                    sharedTimewarpKey(tid, state, master->parent().get_int("audio_index"), speed, secondPlaylist, remapInfo, pitchMode);
++                if (!sharedKey.isEmpty() && m_sharedTimewarpProducers.count(sharedKey) > 0) {
++                    std::shared_ptr<Mlt::Producer> prod(
++                        getTimelineProducer(tid, clipId, state, master->parent().get_int("audio_index"), speed, secondPlaylist, remapInfo, pitchMode)
++                            ->cut(in, out));
++                    return {prod, false};
++                }
+                 if (master->parent().property_exists("_rebuild") || resource.endsWith(QLatin1String("qtext"))) {
+                     // This was a placeholder or missing clip, reset producer
+                     std::shared_ptr<Mlt::Producer> prod(
+@@ -1271,6 +1355,9 @@
+                     m_timewarpProducers[clipId] = prod;
+                 } else {
+                     m_timewarpProducers[clipId] = std::make_shared<Mlt::Producer>(&master->parent());
++                    if (!sharedKey.isEmpty()) {
++                        m_sharedTimewarpProducers[sharedKey] = m_timewarpProducers.at(clipId);
++                    }
+                 }
+                 m_effectStack->loadService(m_timewarpProducers.at(clipId));
+                 return {master, true};
+@@ -2179,7 +2266,9 @@
+     QString audioPath = thumbFolder.absoluteFilePath(clipHash);
+     audioPath.append(QLatin1Char('_') + QString::number(stream));
+     int roundedFps = int(pCore->getCurrentFps());
+-    audioPath.append(QStringLiteral("_%1_audio.dat").arg(roundedFps));
++    // Catavan: "_audio2" since the levels start where MLT starts the clip (first video timestamp), so waveforms cached
++    // with the old start are computed again
++    audioPath.append(QStringLiteral("_%1_audio2.dat").arg(roundedFps));
+     return audioPath;
+ }
+ 
+@@ -2269,7 +2358,10 @@
+         if (info.speed != 1.) {
+             if (m_timewarpProducers.count(clipId) == 0) {
+                 m_timewarpProducers[clipId] = service;
+-                m_effectStack->addService(m_timewarpProducers[clipId]);
++                // Catavan: a producer shared with other clips already has the bin effects
++                if (!timewarpProducerShared(service, clipId)) {
++                    m_effectStack->addService(m_timewarpProducers[clipId]);
++                }
+             }
+         } else {
+             int hasAudio = service->get_int("set.test_audio") == 0;
+@@ -2362,8 +2454,7 @@
+         m_AudioUsage--;
+     }
+     if (info.speed != 1. && m_timewarpProducers.count(clipId) > 0) {
+-        m_effectStack->removeService(m_timewarpProducers[clipId]);
+-        m_timewarpProducers.erase(clipId);
++        releaseTimewarpProducer(clipId);
+     } else {
+         if (!audioClip && m_videoProducers.count(info.trackId) > 0) {
+             m_effectStack->removeService(m_videoProducers[info.trackId]);
+@@ -2479,6 +2570,7 @@
+         m_videoProducers.clear();
+         removeSequenceWarpResources();
+         m_timewarpProducers.clear();
++        m_sharedTimewarpProducers.clear();
+         return true;
+     };
+     operation();
+@@ -2591,6 +2683,7 @@
+     m_videoProducers.clear();
+     removeSequenceWarpResources();
+     m_timewarpProducers.clear();
++    m_sharedTimewarpProducers.clear();
+     Q_EMIT refreshPropertiesPanel();
+     replaceInTimeline();
+     updateTimelineClips({TimelineModel::IsProxyRole});
+--- a/kdenlive-26.08.2/tests/audiolevelstasktest.cpp
++++ b/kdenlive-26.08.2/tests/audiolevelstasktest.cpp
+@@ -10,6 +10,11 @@
+ #include "jobs/audiolevels/audiolevelstask.h"
+ #include "jobs/audiolevels/generators.h"
+ 
++#include <QProcess>
++#include <QTemporaryDir>
++#include <mlt++/MltFrame.h>
++#include <mlt++/MltProducer.h>
++
+ void computePeaksTestHelper(const QVector<int16_t> &input, const QVector<int16_t> &expectedOutput, const size_t channels)
+ {
+     QVector<int16_t> output(expectedOutput.size());
+@@ -259,3 +264,89 @@
+     const auto output = generateMLT(1, "xml", xml.fileName(), 2, dummyClbk, 0);
+     REQUIRE(output.size() == 60 * 2 * AUDIOLEVELS_POINTS_PER_FRAME);
+ }
++
++namespace {
++// Catavan: frame holding the loudest audio point
++int loudestFrame(const QVector<int16_t> &levels, int channels)
++{
++    const auto it = std::max_element(levels.cbegin(), levels.cend());
++    return int(std::distance(levels.cbegin(), it)) / (AUDIOLEVELS_POINTS_PER_FRAME * channels);
++}
++
++// Catavan: frame where MLT plays the loudest audio (what is heard in the timeline)
++int loudestPlayedFrame(Mlt::Profile &profile, const QString &path, int videoIdx, int frames)
++{
++    Mlt::Producer prod(profile, "avformat", path.toUtf8().constData());
++    REQUIRE(prod.is_valid());
++    prod.set("video_index", videoIdx);
++    int best = -1;
++    int bestValue = -1;
++    for (int f = 0; f < frames; ++f) {
++        std::unique_ptr<Mlt::Frame> frame(prod.get_frame());
++        mlt_audio_format format = mlt_audio_s16;
++        int frequency = 48000;
++        int channels = 1;
++        int samples = mlt_audio_calculate_frame_samples(float(prod.get_fps()), frequency, f);
++        const auto *buf = static_cast<const int16_t *>(frame->get_audio(format, frequency, channels, samples));
++        for (int i = 0; buf && i < samples * channels; ++i) {
++            if (std::abs(buf[i]) > bestValue) {
++                bestValue = std::abs(buf[i]);
++                best = f;
++            }
++        }
++    }
++    return best;
++}
++} // namespace
++
++TEST_CASE("Catavan: levels start where MLT starts the clip", "[Catavan][AudioLevels]")
++{
++    // A click at 0.5 s of the audio stream. "late video": the video starts 0.2 s after the audio (a phone recording);
++    // "late audio": the audio starts 0.2 s after the video.
++    QTemporaryDir dir;
++    const QString lateVideo = dir.filePath(QStringLiteral("late-video.mov"));
++    const QString lateAudio = dir.filePath(QStringLiteral("late-audio.mov"));
++    const QString click = QStringLiteral("aevalsrc='if(between(t,0.5,0.51),0.9,0)':s=48000:d=1.5");
++    const QString video = QStringLiteral("color=c=black:s=64x64:r=30:d=1.5");
++    const QStringList common = {QStringLiteral("-map"), QStringLiteral("1:v"), QStringLiteral("-map"), QStringLiteral("0:a"), QStringLiteral("-c:v"),
++                                QStringLiteral("libx264"), QStringLiteral("-c:a"), QStringLiteral("pcm_s16le"), QStringLiteral("-shortest")};
++    const QStringList argsVideo = QStringList{QStringLiteral("-v"), QStringLiteral("error"), QStringLiteral("-y"), QStringLiteral("-f"), QStringLiteral("lavfi"),
++                                              QStringLiteral("-i"), click, QStringLiteral("-itsoffset"), QStringLiteral("0.2"), QStringLiteral("-f"),
++                                              QStringLiteral("lavfi"), QStringLiteral("-i"), video} +
++                                  common + QStringList{lateVideo};
++    const QStringList argsAudio = QStringList{QStringLiteral("-v"), QStringLiteral("error"), QStringLiteral("-y"), QStringLiteral("-itsoffset"),
++                                              QStringLiteral("0.2"), QStringLiteral("-f"), QStringLiteral("lavfi"), QStringLiteral("-i"), click,
++                                              QStringLiteral("-f"), QStringLiteral("lavfi"), QStringLiteral("-i"), video} +
++                                  common + QStringList{lateAudio};
++    if (QProcess::execute(QStringLiteral("ffmpeg"), argsVideo) != 0 || QProcess::execute(QStringLiteral("ffmpeg"), argsAudio) != 0) {
++        WARN("ffmpeg not available, skipping");
++        return;
++    }
++    Mlt::Profile profile("atsc_1080p_30");
++    const double fps = 30.;
++    const int frames = 60; // longer than the files (1.5 s + 0.2 s)
++    const QAtomicInt notCanceled(0);
++
++    SECTION("Video starting after the audio: the click is 0.2 s earlier, as played")
++    {
++        const auto levels = generateLibav(1, lateVideo, frames, fps, dummyClbk, notCanceled, 0);
++        REQUIRE_FALSE(levels.isEmpty());
++        CHECK(loudestFrame(levels, 1) == 9);
++        CHECK(loudestPlayedFrame(profile, lateVideo, 0, frames) == 9);
++    }
++    SECTION("Audio starting after the video: MLT generator, as played")
++    {
++        // MLT does not add the exact silence (click at 0.628 s instead of 0.7 s): the libav generator gives up and
++        // the MLT one, which reads the file the same way, is used
++        REQUIRE(generateLibav(1, lateAudio, frames, fps, dummyClbk, notCanceled, 0).isEmpty());
++        const auto levels = generateMLT(1, QStringLiteral("avformat"), lateAudio, 1, dummyClbk, notCanceled);
++        REQUIRE_FALSE(levels.isEmpty());
++        CHECK(loudestFrame(levels, 1) == loudestPlayedFrame(pCore->getProjectProfile(), lateAudio, 0, frames));
++    }
++    SECTION("Without video, the audio timestamps are used as they are")
++    {
++        const auto levels = generateLibav(1, lateVideo, frames, fps, dummyClbk, notCanceled, -1);
++        REQUIRE_FALSE(levels.isEmpty());
++        CHECK(loudestFrame(levels, 1) == 15);
++    }
++}

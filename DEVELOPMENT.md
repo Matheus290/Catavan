@@ -202,7 +202,7 @@ How each feature works, the decisions behind it and how it was tested. For users
 - Tests: `tests/vegasrippletest.cpp` (includes crossfades in a ripple trim and slipped clips that move). A random test
   of cuts, ripple trims (with the Track.qml preview), ripple drags with crossfades and ripple deletes on grouped
   audio/video clips, checking sync and `checkConsistency` after each step, found these (600 sequences pass); it is not
-  kept in the repository. Cutting inside a crossfade (upstream `requestClipCut`) still leaves an inconsistent track.
+  kept in the repository. Cutting inside a crossfade: see `processClipCutInMix` in the crossfade section.
 
 ### Grouped clips while trimming (patch `group-trim`)
 
@@ -367,6 +367,12 @@ How each feature works, the decisions behind it and how it was tested. For users
   trim preview keeps two frames of the mix.
 - `TimelineModel::checkConsistency` stops at the multitrack: past it the chain goes into the top track, whose mixes were
   reported as unknown compositions. `TimelineController` can be built without a window (tests).
+- Cutting inside a crossfade (`TimelineFunctions::processClipCutInMix`, called by `processClipCut`): upstream split the
+  clip as usual, which left a piece covered by the other clip (inconsistent track) or was refused. Now the mix is taken
+  out, both clips meet at a hard cut, the clip is cut, and the piece next to the other clip gets the crossfade back,
+  shortened to its side of the cut (same transition; with less than 2 frames the clips just meet). Two clips can then
+  start on the same frame (a piece that is entirely a crossfade), so `TrackModel::checkConsistency` takes the latest
+  end of all clips, not the end of the clip that starts last. Done on 2026-11-07, documented on 2026-11-26.
 - Tests: `tests/vegascrossfadetest.cpp` (includes Auto Ripple, internal group mixes, drags to another track and edge drags) and
   `tests/vegasdragtest.cpp`, which replays the gestures of `Timeline.qml` and `Track.qml` (suggest on every mouse move,
   `endFakeMove` on release, live trim and preview, with a real `TimelineController`): 150 random sequences of grouping,
@@ -548,6 +554,83 @@ How each feature works, the decisions behind it and how it was tested. For users
   `KeyframeContainer::slotUpdateKeyframesFromMonitor` (for the `RotatedRectHelper` path) put the current sign back.
 - Tested: `melt` with an asymmetric image, `rect` with -w, -h, a full frame -w rect and a rotated -w rect.
 
+### Stable waveform while trimming (patch `waveform-trim`)
+
+- Upstream drew the waveform by splitting the span [in, out] of each chunk into `round(length * pixels per source
+  frame)` columns, and `ClipAudioThumbs.qml` rounded the in/out points to whole source frames. With a speed other than
+  1 the ratio is not exact, so every frame of an edge drag moved the column boundaries of the whole clip (the peaks
+  "danced"), and the rounded in point made the waveform jump on the left edge. A simulation of both algorithms
+  (speeds 0.75 to 1.5) gave 12 % to 90 % of the visible columns changing per dragged frame; none now.
+- Now `ClipAudioThumbs.qml` passes exact (fractional) source frames and `TimelineWaveform::compute` anchors pixel x
+  to the source points [in * 5 + x * pointsPerPixel, in * 5 + (x + 1) * pointsPerPixel) (5 = points per frame), so
+  an edge drag only adds or removes columns at the end. Zoomed in (one point or less per pixel) the path drawing is
+  unchanged, shifted by the fraction of the in point.
+
+### Waveform in sync with playback (patch `waveform-sync`)
+
+- MLT (`producer_avformat`) subtracts the first video timestamp from the audio timestamps when the clip has video, so
+  frame 0 plays the audio found where the video starts. The libav levels generator read the audio stream from its own
+  start: a phone recording whose video starts 0.2 s after its audio had its waveform drawn 0.2 s late, and two
+  recordings aligned by their waveforms played out of sync (measured by cross-correlating the MLT output with the
+  decoded stream: -200.0 ms for the phone file, -0.1 ms for the OBS file).
+- `generateLibav` now takes the clip's `video_index` and drops the audio before the video start. An audio stream
+  starting after the video still goes to the MLT generator, as upstream: MLT does not insert the exact silence there
+  (a 0.2 s delay plays 0.072 s early) and the MLT generator reads it the same way. Without video nothing changes.
+- The cache file name became `<hash>_<stream>_<fps>_audio2.dat`, so waveforms cached with the old start are computed
+  again.
+- Test: `audiolevelstasktest`, "levels start where MLT starts the clip" (files made with ffmpeg; the loudest frame of
+  the levels is compared with the frame where MLT plays the click).
+
+### Free track layout (patch `track-layout`)
+
+- Option `freeTrackLayout` (on by default). The tracks are shown in their real MLT order (`SortRole` uses the
+  "split" sort, `getTrackPosition`), whatever `audiotracksbelow` says; the Split / Mixed audio tracks view actions
+  are disabled while it is on, and switching it resets the view (`MainWindow::updateConfiguration`).
+- Add Track lists every track as the reference, audio or video (`TrackDialog::buildCombo`); an audio+video pair puts
+  its audio track right below the new video track (`addTracksAtPosition`). Move Track Up/Down swaps with the adjacent
+  track of any kind (`TimelineModel::getMoveTrackTarget`, used by `requestTrackMove` and `canMoveTrackUp/Down`).
+  Video compositing does not care: each video track composites over track 0 (`buildTrackCompositing`).
+- Dropping an audio/video bin clip on a video track (plain drop, no targets: `freeLayoutDropStreams` ≥ 0):
+  `TimelineModel::freeLayoutAudioTracks` walks the audio tracks right below the video track, up to the next video
+  track, and takes them in order for streams 1, 2, ..., skipping locked tracks and tracks with a clip in the way
+  (`isAvailable` over the clip's span; in the Insert/Overwrite modes every unlocked track is used). On the final drop
+  the missing tracks are created below that block of audio tracks (right below the video track when there is none),
+  without the upstream "create tracks?" dialog (`clipAudioStreamInfo` reports enough tracks for a video track).
+- Drag preview with temporary tracks (as in Vegas, single clip drops): `Timeline.qml` creates the preview with
+  `TimelineController::insertDropPreview(track, insertPos, planFrame, binId, pushing)`: the plan
+  (`TimelineModel::freeLayoutPlan`) is computed at the frame under the mouse (after `freeLayoutPushPosition` for the
+  pushing drop, whose preview sits at the end of the timeline), the missing tracks are created for real outside the
+  undo stack (their undo kept in `m_dropPreviewUndo`), and the preview clip is inserted on exactly those tracks
+  (`setForcedFreeLayoutTracks`). On every move `dropPreviewNeedsRebuild` recomputes the plan, ignoring the preview's
+  own clips and tracks, and the preview is recreated when it changes (as on a track change). Hovering a temporary
+  track keeps the drop on its video track (`isDropPreviewTrack`), otherwise the preview would flicker.
+  The pushing preview is inserted at the end of the timeline and a fake move on the same track only sets
+  `fakePosition` (`fakeTrackId` stays -1): `Clip.qml` culls and places the clip with `displayStart` (fake position
+  when set, else `modelStart`), otherwise the preview was hidden as soon as the timeline was longer than the view.
+  The temporary tracks are shown as new tracks: `TimelineController::dropPreviewTrackIds` (property, signal
+  `dropPreviewTracksChanged`) makes their background and header grey (`newTrackColor` / `newTrackTint` in
+  `Timeline.qml`, state `newTrack` in `TrackHead.qml`) with the text "New track".
+- Dragging an audio/video clip over an audio track drops it on the video track above that audio block, as if dropped
+  there (`TimelineController::freeLayoutDropTrack`, used by `Timeline.qml` on enter and on every move): the video and
+  all its audio streams stay together instead of the upstream mirror (first stream on the hovered track, video on the
+  mirrored video track, other streams ignored). Audio-only drops (`A` prefix) and an audio track with no video track
+  above keep the upstream behavior.
+  `clearDropPreviewTracks` removes them (and anything left on them): after the preview deletion on a track change,
+  when leaving the timeline by the top or bottom, before the final insertion (`processDrop`), and in
+  `insertDroppedClipPushing`. The final drop then creates its tracks again, with undo.
+  `requestClipInsertion` handles that case in its own branch (video part, then one audio clip per stream, one
+  AVSplit group, track creation in the same undo step); upstream mirror tracks are not used.
+- Pushing drop (`insertClipPushing`): the drop position comes from the video track only (inside a clip → after it);
+  then an audio track is skipped only if a clip crosses that position. Clips starting at or after it are pushed with
+  the video, so dropping inside a clip that has its audio below puts the new audio on the same track.
+- Drops on an audio track, audio-only / video-only drops and the three-point editing with targets are unchanged.
+- Tests: `tests/vegastracklayouttest.cpp` (one stream, busy tracks, pushing drop, moving tracks across kinds, a
+  generated file with four audio streams, option off). `checkConsistency` refuses an AVSplit group with more than two
+  clips; upstream groups a multi-stream drop the same way (checked), so the four streams case does not call it.
+- Upstream `modeltest` with the option on also fails where it checks the classic layout on purpose: an audio+video
+  track pair inserted with the audio below all video tracks (lines 214-221) and a track move refused across kinds
+  (line 258); both pass with the option off. `vegasgrouptest` turns the option off (written for the classic layout).
+
 ### Default layout (patch `default-layout`)
 
 - `data/layouts/editing.json` (the layout loaded when there is no saved layout) has two areas on top: media + Library
@@ -695,6 +778,14 @@ Build options of `build.sh`:
   upstream and pushes the group with `groupTrimPush` (it passes with the option off). The SIGSEGV that follows in
   `mixtest` comes from the test itself: a failed section leaves its document open and the next run destroys the
   timeline after the document.
+- Locale: `MainWindow` puts the MLT numeric locale back to C (`LocaleHandling::resetLocale`); the tests never create it,
+  so with a decimal comma locale (pt_BR) MLT saved times as `00:00:02,160` and read them back as 2 s (the "Cut inside a
+  crossfade, saved and opened again" case got a 51 frames clip). `tests/TestMain.cpp` now calls `resetLocale` after
+  creating the `QApplication`. Saved projects of the app were never affected (`LC_NUMERIC="C"`, dot decimals).
+- Running the development build: `tools/run-dev.sh [build dir]`. The build is never installed, so its data files
+  (`kdenlivetranscodingrc`, `encodingprofiles.rc`, `profiles.xml`...) are missing from `<datadir>/catavan`: the
+  transcoding dialog had no profile and the task stopped with "INVALID TRANSCODING PROFILE". The script links them from
+  `data/` into `<build>/devdata/catavan` and puts that folder first in `XDG_DATA_DIRS`.
 - Interface without a screen: Qt has a `vnc` platform plugin (`catavan -platform vnc:size=1920x1080:port=5977`); a
   minimal RFB client in Python (RFB 3.3, no password) can click, type and capture the screen. Close the instance at
   the end: a forgotten instance keeps the port and later captures show it.

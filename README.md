@@ -2,7 +2,7 @@
 
 **An open source video editor based on [Kdenlive](https://kdenlive.org), with an editing workflow inspired by VEGAS Pro.**
 
-> **Version 0.2.0**. As with any new editor, keep backups of your projects.
+> **Version 0.3.0**. As with any new editor, keep backups of your projects.
 
 ## Why
 
@@ -53,6 +53,12 @@ monitors behave.
   - trimming a clip edge ripples what comes after it;
   - in the *Clips and Markers* mode, markers move too, and regions (markers with a duration) follow what they mark:
     a region around the edit grows or shrinks with it.
+- **Free track layout.** Audio and video tracks can be in any order: Add Track puts an audio track above or below any
+  video track (and the other way round), and Move Track Up/Down crosses tracks of the other kind. Drop a video with
+  audio on a video track and its audio goes on the audio tracks right below it, one track per audio stream; a track
+  with a clip in the way is skipped, and the missing tracks are created, with no dialog. Dropping it on an audio track
+  does the same as dropping it on the video track above. While you drag, the clip and the tracks it will create are
+  already shown (the new tracks in grey, marked "New track"), and leaving the timeline removes them.
 - **Dropping a clip pushes the following clips.** Drop a clip from the bin between two clips and the next ones move
   forward by the full length of the new clip. With Auto Ripple, this applies to all tracks and markers.
 - **Automatic crossfade when clips overlap.** Drag a clip over the start or end of another clip on the same track
@@ -98,6 +104,11 @@ monitors behave.
 - **WSOLA time stretching.** This is a port of Chromium's WSOLA algorithm (the one Chrome uses for 1.5x/2x
   playback), added as a new MLT filter. In the **Clip Speed** dialog, the pitch compensation is chosen per clip:
   *None / Rubberband / WSOLA*. It also keeps the pitch on the monitor speed slider.
+- **Waveforms in sync with what you hear.** Some recordings (from phones, for instance) start their video a little
+  after their audio. Kdenlive plays them in sync with their video but drew the waveform from the start of the audio,
+  so two recordings lined up by their waveforms played out of sync. The waveform now starts where playback starts.
+- **Stable waveform while trimming.** Dragging a clip edge no longer redraws the peaks of the whole clip (it was
+  most visible on clips with a speed change).
 
 ### Mouse
 
@@ -208,7 +219,9 @@ DEVELOPMENT.md  how each feature works, decisions, tests
 - **Grouped clips at the start of the timeline:** fixed in 0.2.0 for the normal drag (the group stops at the start
   and keeps its parts in line). With Auto Ripple on, this case is not covered by the automatic tests yet: if the parts
   of a group go out of line, undo (Ctrl+Z) and please report it.
-- **Cutting inside a crossfade** (also in Kdenlive) can leave the track in a broken state. Cut outside the crossfade.
+- **Cutting inside a crossfade** (also in Kdenlive) could leave the track in a broken state: fixed in 0.3.0 (the cut
+  keeps the crossfade on the side it belongs to). If a cut near a crossfade still looks wrong, undo (Ctrl+Z) and please
+  report it.
 
 ## Reporting bugs
 

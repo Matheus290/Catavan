@@ -1,0 +1,22 @@
+# Catavan: free track layout (option freeTrackLayout): tracks in their real order, audio and video mixed freely; an
+# audio/video clip dropped on a video track puts its audio on the audio tracks right below it, creating the missing
+# ones. Several files also carry other features.
+kdenlive-26.08.2/src/kdenlivesettings.kcfg
+kdenlive-26.08.2/src/ui/configtimeline_ui.ui
+kdenlive-26.08.2/src/mainwindow.cpp
+kdenlive-26.08.2/src/timeline2/model/timelinemodel.cpp
+kdenlive-26.08.2/src/timeline2/model/timelinemodel.hpp
+kdenlive-26.08.2/src/timeline2/model/timelineitemmodel.cpp
+kdenlive-26.08.2/src/timeline2/model/timelinefunctions.cpp
+kdenlive-26.08.2/src/timeline2/view/timelinecontroller.cpp
+kdenlive-26.08.2/src/timeline2/view/dialogs/trackdialog.cpp
+kdenlive-26.08.2/tests/vegastracklayouttest.cpp
+kdenlive-26.08.2/tests/test_utils.cpp
+kdenlive-26.08.2/tests/test_utils.hpp
+kdenlive-26.08.2/tests/CMakeLists.txt
+kdenlive-26.08.2/po/pt_BR/kdenlive.po
+kdenlive-26.08.2/tests/vegasgrouptest.cpp
+kdenlive-26.08.2/src/timeline2/view/timelinecontroller.h
+kdenlive-26.08.2/src/timeline2/view/qml/Timeline.qml
+kdenlive-26.08.2/src/timeline2/view/qml/Clip.qml
+kdenlive-26.08.2/src/timeline2/view/qml/TrackHead.qml

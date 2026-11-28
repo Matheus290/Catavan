@@ -1,0 +1,77 @@
+--- a/kdenlive-26.08.2/src/timeline2/view/qml/timelinewaveform.cpp
++++ b/kdenlive-26.08.2/src/timeline2/view/qml/timelinewaveform.cpp
+@@ -118,9 +118,13 @@
+         }
+     }
+ 
+-    const auto inPoint = static_cast<int>(m_inPoint);
+-    const auto clipLength = levels.size() / AUDIOLEVELS_POINTS_PER_FRAME / m_channels;
+-    const auto outPoint = qMin(clipLength, static_cast<int>(m_outPoint));
++    // Catavan: m_inPoint and m_outPoint are exact source frames (not rounded, see ClipAudioThumbs.qml). Each pixel column is anchored to
++    // its absolute position in the source: before, the columns were the span [in, out] divided by the pixel count, which with a
++    // speed other than 1 moved every peak of the clip when an edge was dragged (and rounding the in point made the waveform jump)
++    const int totalPoints = levels.size() / m_channels;
++    const auto clipLength = totalPoints / AUDIOLEVELS_POINTS_PER_FRAME;
++    const auto inPoint = static_cast<int>(std::floor(m_inPoint));
++    const auto outPoint = qMin(clipLength, static_cast<int>(std::ceil(m_outPoint)));
+ 
+     if (inPoint < 0 || outPoint < 0 || outPoint <= inPoint || inPoint >= clipLength) {
+         return;
+@@ -136,12 +140,23 @@
+     }
+ 
+     if (m_pointsPerPixel > 1) {
+-        // Resample the levels and store them
+-        const int outputPoints = std::round(length * timescale);
++        // One peak per pixel: pixel x covers the source points [first + x * pointsPerPixel, first + (x + 1) * pointsPerPixel)
++        const double firstPoint = m_inPoint * AUDIOLEVELS_POINTS_PER_FRAME;
++        const int outputPoints = qMax(1, int(std::ceil((qMin(double(clipLength), m_outPoint) - m_inPoint) * timescale)));
+         m_audioLevels.resize(outputPoints * m_channels);
+-        computePeaks(&levels[inPoint * AUDIOLEVELS_POINTS_PER_FRAME * m_channels], m_audioLevels.data(), m_channels, inputPoints, outputPoints);
++        for (int x = 0; x < outputPoints; ++x) {
++            const int startIdx = qBound(0, int(std::floor(firstPoint + x * m_pointsPerPixel)), totalPoints - 1);
++            const int endIdx = qBound(startIdx + 1, int(std::floor(firstPoint + (x + 1) * m_pointsPerPixel)), totalPoints);
++            for (int ch = 0; ch < m_channels; ++ch) {
++                int16_t maxValue = 0;
++                for (int idx = startIdx; idx < endIdx; ++idx) {
++                    maxValue = std::max(maxValue, static_cast<int16_t>(std::abs(levels[idx * m_channels + ch])));
++                }
++                m_audioLevels[x * m_channels + ch] = maxValue;
++            }
++        }
+     } else {
+-        // Just extract the part to be displayed
++        // Just extract the part to be displayed (paint() shifts it by the fraction of the in point)
+         m_audioLevels = levels.mid(inPoint * AUDIOLEVELS_POINTS_PER_FRAME * m_channels, inputPoints * m_channels);
+     }
+ 
+@@ -175,7 +190,8 @@
+     const QStringList channelNames{"L", "R", "C", "LFE", "BL", "BR"};
+ 
+     // if the inpoint is not an integer, start drawing a bit further back so that the visible window is correct
+-    const double frac = (m_inPoint - std::floor(m_inPoint)) / m_pointsPerPixel * AUDIOLEVELS_POINTS_PER_FRAME;
++    // (with one peak per pixel, compute() already anchored the columns to the exact in point)
++    const double frac = m_pointsPerPixel > 1 ? 0. : (m_inPoint - std::floor(m_inPoint)) / m_pointsPerPixel * AUDIOLEVELS_POINTS_PER_FRAME;
+     painter->translate(-frac, 0);
+ 
+     for (int ch = 0; ch < channels; ch++) {
+--- a/kdenlive-26.08.2/src/timeline2/view/qml/ClipAudioThumbs.qml
++++ b/kdenlive-26.08.2/src/timeline2/view/qml/ClipAudioThumbs.qml
+@@ -99,11 +99,13 @@
+             format: K.KdenliveSettings.displayallchannels
+             normalize: K.KdenliveSettings.normalizechannels
+             speed: waveform.parentClip.speed
+-            property int aWaveInPoint: Math.round((waveform.parentClip.inPoint + ((index + waveform.offset) * waveform.maxWidth / scaleFactor)) * Math.abs(waveform.parentClip.speed))
++            // Catavan: exact source frames, not rounded (with a speed other than 1 the rounding made the waveform jump while trimming)
++            property real aWaveInPoint: (waveform.parentClip.inPoint + ((index + waveform.offset) * waveform.maxWidth / scaleFactor)) * Math.abs(waveform.parentClip.speed)
+             waveInPoint: aWaveInPoint
+-            waveOutPoint: aWaveInPoint + Math.round(width / scaleFactor * Math.abs(waveform.parentClip.speed))
+-            bgColorEven: waveform.parentClip.selected ? waveform.audioColor : waveform.audioColor.darker(1.5) //K.KdenliveSettings.thumbColor1.darker(5)
+-            bgColorOdd: waveform.parentClip.selected ? waveform.audioColor : waveform.audioColor.darker(1.5)//K.KdenliveSettings.thumbColor2.darker(5)
++            waveOutPoint: aWaveInPoint + width / scaleFactor * Math.abs(waveform.parentClip.speed)
++            // Catavan (clipHighlight): the waveform background follows the hover of the clip
++            bgColorEven: waveform.parentClip.hoverColor(waveform.parentClip.selected ? waveform.audioColor : waveform.audioColor.darker(1.5)) //K.KdenliveSettings.thumbColor1.darker(5)
++            bgColorOdd: waveform.parentClip.hoverColor(waveform.parentClip.selected ? waveform.audioColor : waveform.audioColor.darker(1.5))//K.KdenliveSettings.thumbColor2.darker(5)
+             fgColorEven: waveform.parentClip.selected ? K.KdenliveSettings.thumbColor1 :  K.KdenliveSettings.thumbColor1.darker(1.5)
+             fgColorOdd: waveform.parentClip.selected ? K.KdenliveSettings.thumbColor2 : K.KdenliveSettings.thumbColor2.darker(1.5)
+             drawChannelNames: false //(index + waveform.offset) == 0
