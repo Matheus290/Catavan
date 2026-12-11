@@ -1,4 +1,5 @@
-# Catavan: Vegas shortcuts: M adds a timeline marker, G groups (besides Ctrl+G), Ctrl+L toggles Auto Ripple.
+# Catavan: Vegas shortcuts: M adds a timeline marker, G groups (besides Ctrl+G), Ctrl+L toggles Auto Ripple,
+# Shift+V / Shift+B insert / overwrite the clip zone (V is kept for the volume curves).
 # Option vegasShortcuts (needs restart).
 kdenlive-26.08.2/src/kdenlivesettings.kcfg
 kdenlive-26.08.2/src/ui/configtimeline_ui.ui

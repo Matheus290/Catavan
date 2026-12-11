@@ -51,7 +51,7 @@ while read -r d; do
 done < <(find "$USR/lib" "$USR/plugins" "$USR/qml" -type f -name '*.so*' -printf '%h\n' | sort -u)
 
 executables=()
-for exe in catavan catavan_render melt ffmpeg ffprobe ffplay; do
+for exe in catavan catavan_render melt ffmpeg ffprobe ffplay whisper-cli; do
   [ -x "$USR/bin/$exe" ] && executables+=(--executable="$USR/bin/$exe")
 done
 

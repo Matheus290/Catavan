@@ -1080,7 +1080,19 @@
      </entry>
  
      <entry name="renderInterp" type="String">
-@@ -427,6 +428,151 @@
+@@ -407,6 +408,11 @@
+       <default>true</default>
+     </entry>
+ 
++    <entry name="thumbsOnWideClipsOnly" type="Bool">
++      <label>Skip video thumbnails on timeline clips narrower than one thumbnail.</label>
++      <default>true</default>
++    </entry>
++
+     <entry name="audiothumbnails" type="Bool">
+       <label>Display audio thumbnails in timeline.</label>
+       <default>true</default>
+@@ -427,6 +433,264 @@
        <default>true</default>
      </entry>
  
@@ -1124,6 +1136,11 @@
 +      <default>true</default>
 +    </entry>
 +
++    <entry name="autoRippleSync" type="Bool">
++      <label>Auto Ripple keeps grouped clips in sync: when pulling back, the tracks holding clips of the same group move together, as far as the free space of all of them allows (otherwise each track moves alone).</label>
++      <default>true</default>
++    </entry>
++
 +    <entry name="groupTrimPush" type="Bool">
 +      <label>Trimming a grouped clip: grouped clips whose edge is reached are pushed along, and stop at the end of their material.</label>
 +      <default>true</default>
@@ -1139,6 +1156,11 @@
 +      <default>false</default>
 +    </entry>
 +
++    <entry name="freeTrackLayout" type="Bool">
++      <label>Video and audio tracks can be placed in any order; an audio/video clip dropped on a video track puts its audio on the free audio tracks right below it, creating the missing ones.</label>
++      <default>true</default>
++    </entry>
++
 +    <entry name="dropPushesClips" type="Bool">
 +      <label>Dropping a clip from the bin where there is no room pushes the following clips.</label>
 +      <default>true</default>
@@ -1150,7 +1172,7 @@
 +    </entry>
 +
 +    <entry name="ungroupSelectedOnly" type="Bool">
-+      <label>Ungroup takes only the clicked clips out of their group; the other clips stay grouped.</label>
++      <label>Flat groups: grouping joins the existing groups in one group, and Ungroup takes only the clicked clips out of their group; the other clips stay grouped.</label>
 +      <default>true</default>
 +    </entry>
 +
@@ -1160,8 +1182,23 @@
 +    </entry>
 +
 +    <entry name="vegasShortcuts" type="Bool">
-+      <label>Vegas shortcuts: M adds a timeline marker, G groups, Ctrl+L toggles Auto Ripple (needs restart).</label>
++      <label>Vegas shortcuts: M adds a timeline marker, G groups, Ctrl+L toggles Auto Ripple, Shift+V / Shift+B insert / overwrite the clip zone (needs restart).</label>
 +      <default>true</default>
++    </entry>
++
++    <entry name="volumeCurves" type="Bool">
++      <label>Catavan: volume curves of the audio tracks, drawn over the track (V shows or hides them).</label>
++      <default>true</default>
++    </entry>
++
++    <entry name="volumeCurvesFollowClips" type="Bool">
++      <label>Catavan: the volume curve points move with the clips under them (Lock Volume Points to Clips).</label>
++      <default>true</default>
++    </entry>
++
++    <entry name="showVolumeCurves" type="Bool">
++      <label>Catavan: the volume curves of the audio tracks are shown (toggled with V).</label>
++      <default>false</default>
 +    </entry>
 +
 +    <entry name="hwDecodingAutoChecked" type="Bool">
@@ -1204,6 +1241,11 @@
 +      <default>true</default>
 +    </entry>
 +
++    <entry name="crossfadeOverlapMark" type="Int">
++      <label>While dragging, an X marks the overlap of the clips: 0 never, 1 only on a new overlap, 2 always (also over a crossfade the clips already have).</label>
++      <default>2</default>
++    </entry>
++
 +    <entry name="monitorSpeedSlider" type="Bool">
 +      <label>Playback speed slider in the status bar, with audio at speeds up to 4x (needs restart).</label>
 +      <default>true</default>
@@ -1212,6 +1254,89 @@
 +    <entry name="monitorPlaybackSpeed" type="Double">
 +      <label>Speed used when playing the monitors.</label>
 +      <default>1.0</default>
++    </entry>
++
++    <entry name="pauseTools" type="Bool">
++      <label>Pause detection: mark the pauses of the speech on the timeline clips and remove the marked parts (uses the word-level transcription).</label>
++      <default>true</default>
++    </entry>
++
++    <entry name="aiDataDir" type="Path">
++      <label>AI data folder: Python environment, models and caches of the transcription (empty: the application data folder).</label>
++      <default></default>
++    </entry>
++    <entry name="aiResourcesDir" type="Path">
++      <label>Resources folder (music, sound effects, images, videos) the AI agent searches for its suggestions.</label>
++      <default></default>
++    </entry>
++    <entry name="aiSuggestionsVisible" type="Bool">
++      <label>Show the AI agent suggestions on the timeline tracks.</label>
++      <default>true</default>
++    </entry>
++
++    <entry name="aiModel" type="String">
++      <label>Whisper model of the AI transcription (empty: large-v3-turbo on the GPU, medium on the CPU).</label>
++      <default></default>
++    </entry>
++
++    <entry name="aiDevice" type="String">
++      <label>Where the AI transcription runs: auto, cuda or cpu.</label>
++      <default>auto</default>
++    </entry>
++
++    <entry name="aiLanguage" type="String">
++      <label>Language code of the AI transcription (empty: detected).</label>
++      <default></default>
++    </entry>
++
++    <entry name="aiGlossaries" type="StringList">
++      <label>Glossary files of the AI transcription (one term per line, or "wrong -> right").</label>
++      <default></default>
++    </entry>
++
++    <entry name="pauseMinDuration" type="Double">
++      <label>Pauses shorter than this (seconds) are not marked.</label>
++      <default>0.3</default>
++    </entry>
++
++    <entry name="pauseMaxDuration" type="Double">
++      <label>Pauses longer than this (seconds) get the review color (they are removed too).</label>
++      <default>4.0</default>
++    </entry>
++
++    <entry name="pauseMarginAfter" type="Double">
++      <label>Time kept after the speech that ends before a marked pause (seconds), so the last word is not cut abruptly.</label>
++      <default>0.08</default>
++    </entry>
++
++    <entry name="pauseMarginBefore" type="Double">
++      <label>Time kept before the speech that starts after a marked pause (seconds).</label>
++      <default>0.0</default>
++    </entry>
++
++    <entry name="pauseSilenceDb" type="Double">
++      <label>The edges of a pause are this many dB below the voice level: less finds more pauses, closer to the speech.</label>
++      <default>24.0</default>
++    </entry>
++
++    <entry name="pauseMarkSilence" type="Bool">
++      <label>Mark silent pauses.</label>
++      <default>true</default>
++    </entry>
++
++    <entry name="pauseMarkBreath" type="Bool">
++      <label>Mark pauses that hold a breath.</label>
++      <default>true</default>
++    </entry>
++
++    <entry name="pauseMarkSound" type="Bool">
++      <label>Mark pauses that hold a sound as loud as the voice (laugh, cough, filler, or speech the recognizer missed).</label>
++      <default>false</default>
++    </entry>
++
++    <entry name="pauseMarkRetakes" type="Bool">
++      <label>Mark in red the retakes (a stretch said again right after) and the cuts suggested by an AI agent.</label>
++      <default>true</default>
 +    </entry>
 +
 +    <entry name="monitorSpeedPreservePitch" type="Bool">
@@ -1225,14 +1350,14 @@
 +    </entry>
 +
 +    <entry name="trimEdgePreview" type="Bool">
-+      <label>While trimming, the project monitor displays the frame at the dragged clip edge instead of the video (audio keeps playing).</label>
++      <label>While trimming, the project monitor displays the frame at the dragged clip edge instead of the video (audio keeps playing); while moving a clip with the playback paused, it displays the frame of the clip under the playhead.</label>
 +      <default>true</default>
 +    </entry>
 +
      <entry name="normalizechannels" type="Bool">
        <label>Normalize audio channels in thumbnails.</label>
        <default>true</default>
-@@ -451,7 +597,8 @@
+@@ -451,7 +715,8 @@
  
      <entry name="pauseonseek" type="Bool">
        <label>Pause playback when seeking.</label>
@@ -1242,7 +1367,7 @@
      </entry>
  
      <entry name="rewindOnStop" type="Bool">
-@@ -672,7 +819,7 @@
+@@ -672,7 +937,7 @@
      </entry>
  
      <entry name="kdenliverendererpath" type="Path">
@@ -1251,7 +1376,7 @@
        <default></default>
      </entry>
  
-@@ -723,13 +870,14 @@
+@@ -723,13 +988,14 @@
      </entry>
  
      <entry name="maxcachesize" type="Int">
@@ -1268,7 +1393,7 @@
      </entry>
  
      <entry name="usePowerManagement" type="Bool">
-@@ -738,7 +886,7 @@
+@@ -738,7 +1004,7 @@
      </entry>
  
      <entry name="lastCacheCheck" type="DateTime">
@@ -1277,7 +1402,7 @@
        <default></default>
      </entry>
  
-@@ -1109,7 +1257,8 @@
+@@ -1109,7 +1375,8 @@
  
      <entry name="timelinemousezoomonplayhead" type="Bool">
        <label>Mouse zoom on timeline based on playhead position, not mouse position.</label>
@@ -1287,7 +1412,7 @@
      </entry>
  
      <entry name="transitionfollowcursor" type="Bool">
-@@ -1480,15 +1629,15 @@
+@@ -1480,15 +1747,15 @@
        <default>true</default>
      </entry>
      <entry name="lastSeenVersionMajor" type="Int">

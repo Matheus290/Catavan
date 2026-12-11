@@ -10,7 +10,19 @@
      </entry>
  
      <entry name="renderInterp" type="String">
-@@ -427,6 +428,151 @@
+@@ -407,6 +408,11 @@
+       <default>true</default>
+     </entry>
+ 
++    <entry name="thumbsOnWideClipsOnly" type="Bool">
++      <label>Skip video thumbnails on timeline clips narrower than one thumbnail.</label>
++      <default>true</default>
++    </entry>
++
+     <entry name="audiothumbnails" type="Bool">
+       <label>Display audio thumbnails in timeline.</label>
+       <default>true</default>
+@@ -427,6 +433,264 @@
        <default>true</default>
      </entry>
  
@@ -54,6 +66,11 @@
 +      <default>true</default>
 +    </entry>
 +
++    <entry name="autoRippleSync" type="Bool">
++      <label>Auto Ripple keeps grouped clips in sync: when pulling back, the tracks holding clips of the same group move together, as far as the free space of all of them allows (otherwise each track moves alone).</label>
++      <default>true</default>
++    </entry>
++
 +    <entry name="groupTrimPush" type="Bool">
 +      <label>Trimming a grouped clip: grouped clips whose edge is reached are pushed along, and stop at the end of their material.</label>
 +      <default>true</default>
@@ -69,6 +86,11 @@
 +      <default>false</default>
 +    </entry>
 +
++    <entry name="freeTrackLayout" type="Bool">
++      <label>Video and audio tracks can be placed in any order; an audio/video clip dropped on a video track puts its audio on the free audio tracks right below it, creating the missing ones.</label>
++      <default>true</default>
++    </entry>
++
 +    <entry name="dropPushesClips" type="Bool">
 +      <label>Dropping a clip from the bin where there is no room pushes the following clips.</label>
 +      <default>true</default>
@@ -80,7 +102,7 @@
 +    </entry>
 +
 +    <entry name="ungroupSelectedOnly" type="Bool">
-+      <label>Ungroup takes only the clicked clips out of their group; the other clips stay grouped.</label>
++      <label>Flat groups: grouping joins the existing groups in one group, and Ungroup takes only the clicked clips out of their group; the other clips stay grouped.</label>
 +      <default>true</default>
 +    </entry>
 +
@@ -90,8 +112,23 @@
 +    </entry>
 +
 +    <entry name="vegasShortcuts" type="Bool">
-+      <label>Vegas shortcuts: M adds a timeline marker, G groups, Ctrl+L toggles Auto Ripple (needs restart).</label>
++      <label>Vegas shortcuts: M adds a timeline marker, G groups, Ctrl+L toggles Auto Ripple, Shift+V / Shift+B insert / overwrite the clip zone (needs restart).</label>
 +      <default>true</default>
++    </entry>
++
++    <entry name="volumeCurves" type="Bool">
++      <label>Catavan: volume curves of the audio tracks, drawn over the track (V shows or hides them).</label>
++      <default>true</default>
++    </entry>
++
++    <entry name="volumeCurvesFollowClips" type="Bool">
++      <label>Catavan: the volume curve points move with the clips under them (Lock Volume Points to Clips).</label>
++      <default>true</default>
++    </entry>
++
++    <entry name="showVolumeCurves" type="Bool">
++      <label>Catavan: the volume curves of the audio tracks are shown (toggled with V).</label>
++      <default>false</default>
 +    </entry>
 +
 +    <entry name="hwDecodingAutoChecked" type="Bool">
@@ -134,6 +171,11 @@
 +      <default>true</default>
 +    </entry>
 +
++    <entry name="crossfadeOverlapMark" type="Int">
++      <label>While dragging, an X marks the overlap of the clips: 0 never, 1 only on a new overlap, 2 always (also over a crossfade the clips already have).</label>
++      <default>2</default>
++    </entry>
++
 +    <entry name="monitorSpeedSlider" type="Bool">
 +      <label>Playback speed slider in the status bar, with audio at speeds up to 4x (needs restart).</label>
 +      <default>true</default>
@@ -142,6 +184,89 @@
 +    <entry name="monitorPlaybackSpeed" type="Double">
 +      <label>Speed used when playing the monitors.</label>
 +      <default>1.0</default>
++    </entry>
++
++    <entry name="pauseTools" type="Bool">
++      <label>Pause detection: mark the pauses of the speech on the timeline clips and remove the marked parts (uses the word-level transcription).</label>
++      <default>true</default>
++    </entry>
++
++    <entry name="aiDataDir" type="Path">
++      <label>AI data folder: Python environment, models and caches of the transcription (empty: the application data folder).</label>
++      <default></default>
++    </entry>
++    <entry name="aiResourcesDir" type="Path">
++      <label>Resources folder (music, sound effects, images, videos) the AI agent searches for its suggestions.</label>
++      <default></default>
++    </entry>
++    <entry name="aiSuggestionsVisible" type="Bool">
++      <label>Show the AI agent suggestions on the timeline tracks.</label>
++      <default>true</default>
++    </entry>
++
++    <entry name="aiModel" type="String">
++      <label>Whisper model of the AI transcription (empty: large-v3-turbo on the GPU, medium on the CPU).</label>
++      <default></default>
++    </entry>
++
++    <entry name="aiDevice" type="String">
++      <label>Where the AI transcription runs: auto, cuda or cpu.</label>
++      <default>auto</default>
++    </entry>
++
++    <entry name="aiLanguage" type="String">
++      <label>Language code of the AI transcription (empty: detected).</label>
++      <default></default>
++    </entry>
++
++    <entry name="aiGlossaries" type="StringList">
++      <label>Glossary files of the AI transcription (one term per line, or "wrong -> right").</label>
++      <default></default>
++    </entry>
++
++    <entry name="pauseMinDuration" type="Double">
++      <label>Pauses shorter than this (seconds) are not marked.</label>
++      <default>0.3</default>
++    </entry>
++
++    <entry name="pauseMaxDuration" type="Double">
++      <label>Pauses longer than this (seconds) get the review color (they are removed too).</label>
++      <default>4.0</default>
++    </entry>
++
++    <entry name="pauseMarginAfter" type="Double">
++      <label>Time kept after the speech that ends before a marked pause (seconds), so the last word is not cut abruptly.</label>
++      <default>0.08</default>
++    </entry>
++
++    <entry name="pauseMarginBefore" type="Double">
++      <label>Time kept before the speech that starts after a marked pause (seconds).</label>
++      <default>0.0</default>
++    </entry>
++
++    <entry name="pauseSilenceDb" type="Double">
++      <label>The edges of a pause are this many dB below the voice level: less finds more pauses, closer to the speech.</label>
++      <default>24.0</default>
++    </entry>
++
++    <entry name="pauseMarkSilence" type="Bool">
++      <label>Mark silent pauses.</label>
++      <default>true</default>
++    </entry>
++
++    <entry name="pauseMarkBreath" type="Bool">
++      <label>Mark pauses that hold a breath.</label>
++      <default>true</default>
++    </entry>
++
++    <entry name="pauseMarkSound" type="Bool">
++      <label>Mark pauses that hold a sound as loud as the voice (laugh, cough, filler, or speech the recognizer missed).</label>
++      <default>false</default>
++    </entry>
++
++    <entry name="pauseMarkRetakes" type="Bool">
++      <label>Mark in red the retakes (a stretch said again right after) and the cuts suggested by an AI agent.</label>
++      <default>true</default>
 +    </entry>
 +
 +    <entry name="monitorSpeedPreservePitch" type="Bool">
@@ -155,14 +280,14 @@
 +    </entry>
 +
 +    <entry name="trimEdgePreview" type="Bool">
-+      <label>While trimming, the project monitor displays the frame at the dragged clip edge instead of the video (audio keeps playing).</label>
++      <label>While trimming, the project monitor displays the frame at the dragged clip edge instead of the video (audio keeps playing); while moving a clip with the playback paused, it displays the frame of the clip under the playhead.</label>
 +      <default>true</default>
 +    </entry>
 +
      <entry name="normalizechannels" type="Bool">
        <label>Normalize audio channels in thumbnails.</label>
        <default>true</default>
-@@ -451,7 +597,8 @@
+@@ -451,7 +715,8 @@
  
      <entry name="pauseonseek" type="Bool">
        <label>Pause playback when seeking.</label>
@@ -172,7 +297,7 @@
      </entry>
  
      <entry name="rewindOnStop" type="Bool">
-@@ -672,7 +819,7 @@
+@@ -672,7 +937,7 @@
      </entry>
  
      <entry name="kdenliverendererpath" type="Path">
@@ -181,7 +306,7 @@
        <default></default>
      </entry>
  
-@@ -723,13 +870,14 @@
+@@ -723,13 +988,14 @@
      </entry>
  
      <entry name="maxcachesize" type="Int">
@@ -198,7 +323,7 @@
      </entry>
  
      <entry name="usePowerManagement" type="Bool">
-@@ -738,7 +886,7 @@
+@@ -738,7 +1004,7 @@
      </entry>
  
      <entry name="lastCacheCheck" type="DateTime">
@@ -207,7 +332,7 @@
        <default></default>
      </entry>
  
-@@ -1109,7 +1257,8 @@
+@@ -1109,7 +1375,8 @@
  
      <entry name="timelinemousezoomonplayhead" type="Bool">
        <label>Mouse zoom on timeline based on playhead position, not mouse position.</label>
@@ -217,7 +342,7 @@
      </entry>
  
      <entry name="transitionfollowcursor" type="Bool">
-@@ -1480,15 +1629,15 @@
+@@ -1480,15 +1747,15 @@
        <default>true</default>
      </entry>
      <entry name="lastSeenVersionMajor" type="Int">
@@ -238,7 +363,7 @@
  
 --- a/kdenlive-26.08.2/src/ui/configtimeline_ui.ui
 +++ b/kdenlive-26.08.2/src/ui/configtimeline_ui.ui
-@@ -234,6 +234,263 @@
+@@ -234,6 +234,330 @@
      </widget>
     </item>
     <item row="22" column="0">
@@ -261,10 +386,10 @@
 +   <item row="23" column="1">
 +    <widget class="QCheckBox" name="kcfg_trimEdgePreview">
 +     <property name="toolTip">
-+      <string>While the edge of a clip is dragged, the project monitor displays the frame at that edge instead of the video; audio keeps playing</string>
++      <string>While the edge of a clip is dragged, the project monitor displays the frame at that edge instead of the video (audio keeps playing); while a clip is moved with the playback paused, it displays the frame of the clip passing the playhead</string>
 +     </property>
 +     <property name="text">
-+      <string>Show the edge frame in the project monitor while trimming a clip</string>
++      <string>Show the clip frame in the project monitor while trimming or moving a clip</string>
 +     </property>
 +    </widget>
 +   </item>
@@ -379,14 +504,61 @@
 +    </widget>
 +   </item>
 +   <item row="35" column="1">
-+    <widget class="QCheckBox" name="kcfg_overlapCrossfade">
-+     <property name="toolTip">
-+      <string>Dragging a clip over the start or end of another clip on the same track overlaps them and creates a crossfade (mix) as long as the overlap; dragging it away removes the crossfade</string>
-+     </property>
-+     <property name="text">
-+      <string>Overlapping clips creates a crossfade</string>
-+     </property>
-+    </widget>
++    <layout class="QVBoxLayout" name="crossfadeLayout">
++     <item>
++      <widget class="QCheckBox" name="kcfg_overlapCrossfade">
++       <property name="toolTip">
++        <string>Dragging a clip over the start or end of another clip on the same track overlaps them and creates a crossfade (mix) as long as the overlap; dragging it away removes the crossfade</string>
++       </property>
++       <property name="text">
++        <string>Overlapping clips creates a crossfade</string>
++       </property>
++      </widget>
++     </item>
++     <item>
++      <layout class="QHBoxLayout" name="crossfadeMarkLayout">
++       <item>
++        <widget class="QLabel" name="crossfadeMarkLabel">
++         <property name="text">
++          <string>Show the X of the overlap while dragging:</string>
++         </property>
++         <property name="buddy">
++          <cstring>kcfg_crossfadeOverlapMark</cstring>
++         </property>
++        </widget>
++       </item>
++       <item>
++        <widget class="QComboBox" name="kcfg_crossfadeOverlapMark">
++         <property name="toolTip">
++          <string>While a clip is dragged, an X (the clip before fades out, the dragged one fades in) marks where the clips overlap. "When an overlap starts" shows it only on a new overlap; "Always" shows it over the crossfades the clips already have too</string>
++         </property>
++         <item>
++          <property name="text">
++           <string>Never</string>
++          </property>
++         </item>
++         <item>
++          <property name="text">
++           <string>When an overlap starts</string>
++          </property>
++         </item>
++         <item>
++          <property name="text">
++           <string>Always</string>
++          </property>
++         </item>
++        </widget>
++       </item>
++       <item>
++        <spacer name="crossfadeMarkSpacer">
++         <property name="orientation">
++          <enum>Qt::Orientation::Horizontal</enum>
++         </property>
++        </spacer>
++       </item>
++      </layout>
++     </item>
++    </layout>
 +   </item>
 +   <item row="36" column="1">
 +    <widget class="QCheckBox" name="kcfg_timelinemousezoomonplayhead">
@@ -411,10 +583,10 @@
 +   <item row="38" column="1">
 +    <widget class="QCheckBox" name="kcfg_ungroupSelectedOnly">
 +     <property name="toolTip">
-+      <string>Ungroup takes only the clicked clip (with its audio or video) out of its group and the other clips stay grouped; Ctrl+click (Shift+click without the Vegas selection) picks more clips, Alt+click picks a single item. Unchecked, Ungroup dissolves the whole group</string>
++      <string>Flat groups, as in Vegas: grouping clips that are already in a group joins them all in one group, and Ungroup takes only the clicked clip out of its group (even the video of a clip with audio) while the other clips stay grouped; Ctrl+click (Shift+click without the Vegas selection) picks more clips, Alt+click picks a single item. Unchecked, groups nest inside groups and Ungroup dissolves the whole group</string>
 +     </property>
 +     <property name="text">
-+      <string>Ungroup removes only the clicked clip from its group</string>
++      <string>Flat groups: Ungroup removes only the clicked clip from its group</string>
 +     </property>
 +    </widget>
 +   </item>
@@ -431,10 +603,10 @@
 +   <item row="40" column="1">
 +    <widget class="QCheckBox" name="kcfg_vegasShortcuts">
 +     <property name="toolTip">
-+      <string>As in Vegas: M adds or removes a timeline marker, G groups the selected clips (Ctrl+G still works) and Ctrl+L toggles Auto Ripple. Takes effect after a restart</string>
++      <string>As in Vegas: M adds or removes a timeline marker, G groups the selected clips (Ctrl+G still works) Ctrl+L toggles Auto Ripple and Shift+V / Shift+B insert / overwrite the bin clip zone (V and B in Kdenlive). Takes effect after a restart</string>
 +     </property>
 +     <property name="text">
-+      <string>Vegas shortcuts: M marker, G group, Ctrl+L Auto Ripple</string>
++      <string>Vegas shortcuts: M marker, G group, Ctrl+L Auto Ripple, Shift+V/B insert</string>
 +     </property>
 +    </widget>
 +   </item>
@@ -498,11 +670,31 @@
 +     </property>
 +    </widget>
 +   </item>
-+   <item row="47" column="0">
++   <item row="47" column="1">
++    <widget class="QCheckBox" name="kcfg_freeTrackLayout">
++     <property name="toolTip">
++      <string>Video and audio tracks keep the order you give them and can be mixed freely (Add Track and Move Track Up/Down accept any position). Dropping a clip with audio on a video track puts each audio stream on the audio tracks right below it, skipping those with a clip in the way, and creates the missing audio tracks</string>
++     </property>
++     <property name="text">
++      <string>Free track layout (audio tracks below each video track)</string>
++     </property>
++    </widget>
++   </item>
++   <item row="48" column="1">
++    <widget class="QCheckBox" name="kcfg_volumeCurves">
++     <property name="toolTip">
++      <string>As in Vegas: V shows a volume line over each audio track. Double click the line to add a point, drag the points, right click for the curve type or to delete. The curve is saved as the last Volume effect of the track</string>
++     </property>
++     <property name="text">
++      <string>Volume curves on the audio tracks (V)</string>
++     </property>
++    </widget>
++   </item>
++   <item row="49" column="0">
      <spacer name="verticalSpacer">
       <property name="orientation">
        <enum>Qt::Orientation::Vertical</enum>
-@@ -304,6 +561,31 @@
+@@ -304,6 +628,34 @@
    <tabstop>kcfg_multistream</tabstop>
    <tabstop>kcfg_multistream_checktrack</tabstop>
    <tabstop>kcfg_uiDebugMode</tabstop>
@@ -515,11 +707,13 @@
 +  <tabstop>kcfg_markersKeepPlayhead</tabstop>
 +  <tabstop>kcfg_autoRippleTool</tabstop>
 +  <tabstop>kcfg_dropPushesClips</tabstop>
++  <tabstop>kcfg_freeTrackLayout</tabstop>
 +  <tabstop>kcfg_monitorSpeedSlider</tabstop>
 +  <tabstop>kcfg_rippleTrimLive</tabstop>
 +  <tabstop>kcfg_groupTrimPush</tabstop>
 +  <tabstop>kcfg_wheelZoomsTimeline</tabstop>
 +  <tabstop>kcfg_overlapCrossfade</tabstop>
++  <tabstop>kcfg_crossfadeOverlapMark</tabstop>
 +  <tabstop>kcfg_timelinemousezoomonplayhead</tabstop>
 +  <tabstop>kcfg_scrollReleasesPlayhead</tabstop>
 +  <tabstop>kcfg_ungroupSelectedOnly</tabstop>
@@ -531,6 +725,7 @@
 +  <tabstop>kcfg_shareSpeedProducers</tabstop>
 +  <tabstop>kcfg_vegasSelection</tabstop>
 +  <tabstop>kcfg_dragSetsZone</tabstop>
++  <tabstop>kcfg_volumeCurves</tabstop>
   </tabstops>
   <resources/>
   <connections>
@@ -545,7 +740,48 @@
              parameter_names("clipId", "speed", "pitchCompensate", "changeDuration"));
  }
  #else
-@@ -1626,6 +1626,10 @@
+@@ -503,6 +503,29 @@
+     return pos;
+ }
+ 
++int TimelineModel::getClipboardTrackPosition(int trackId) const
++{
++    READ_LOCK();
++    Q_ASSERT(isTrack(trackId));
++    const bool audio = (*m_iteratorTable.at(trackId))->isAudioTrack();
++    int audioTracks = 0;
++    int sameKindBelow = -1;
++    int count = 0;
++    // m_allTracks goes from the bottom to the top
++    for (const auto &track : m_allTracks) {
++        if (track->getId() == trackId) {
++            sameKindBelow = count;
++        }
++        if (track->isAudioTrack()) {
++            audioTracks++;
++        }
++        if (track->isAudioTrack() == audio) {
++            count++;
++        }
++    }
++    return audio ? sameKindBelow : audioTracks + sameKindBelow;
++}
++
+ int TimelineModel::getTrackMltIndex(int trackId) const
+ {
+     READ_LOCK();
+@@ -635,6 +658,10 @@
+     if (totalStreamCount == 0) {
+         return {0, 0, true};
+     }
++    if (KdenliveSettings::freeTrackLayout() && !isAudioTrack(trackId)) {
++        // Catavan: with the free track layout, the drop creates the missing audio tracks itself (freeLayoutAudioTracks)
++        return {totalStreamCount, maxStreamsPerClip, true};
++    }
+     int availableTracks = 0;
+     if (isAudioTrack(trackId)) {
+         availableTracks = 1 + getLowerTracksId(trackId, TrackType::AudioTrack).count();
+@@ -1626,6 +1653,10 @@
      }
  
      int sourceTrackId = fakeMove ? m_allClips[clipId]->getFakeTrackId() : getClipTrackId(clipId);
@@ -556,7 +792,47 @@
      if (sourceTrackId > -1 && getTrackById_const(trackId)->isAudioTrack() != getTrackById_const(sourceTrackId)->isAudioTrack()) {
          // Trying move on incompatible track type, stay on same track
          trackId = sourceTrackId;
-@@ -1671,7 +1675,9 @@
+@@ -1660,18 +1691,49 @@
+                 ignored_pts.push_back(in + getItemPlaytime(current_clipId));
+             }
+         }
++        // Catavan: a fake move leaves the moved items at their real place in the snap model (only their fake place is
++        // in ignored_pts): their original edges attracted the drag, so a clip dragged with many clips after it (Auto
++        // Ripple, crossfade drag) snapped to where its followers were instead of to its neighbor, mostly zoomed out
++        std::vector<int> realPts;
++        if (fakeMove) {
++            for (int current_clipId : all_items) {
++                if (isClip(current_clipId)) {
++                    m_allClips[current_clipId]->allSnaps(realPts);
++                } else if (isComposition(current_clipId) || isSubTitle(current_clipId)) {
++                    int in = getItemPosition(current_clipId);
++                    realPts.push_back(in);
++                    realPts.push_back(in + getItemPlaytime(current_clipId));
++                }
++            }
++            m_snaps->ignore(realPts);
++        }
+         int snapped = getBestSnapPos(currentPos, position - currentPos, ignored_pts, cursorPosition, snapDistance, fakeMove);
++        if (!realPts.empty() && m_editMode != TimelineMode::NormalEdit) {
++            // getBestSnapPos gives the points back only in Normal mode
++            m_snaps->unIgnore();
++        }
+         if (snapped >= 0) {
+             position = snapped;
+         }
+     }
+     position = qMax(0, position);
++    if (fakeMove) {
++        // Catavan: a fake group move isn't checked by the tracks, stop where the first item of the group reaches frame 0
++        // (a negative fake position means no fake position: that item would go back to its real one)
++        int firstItem = getClipPosition(clipId);
++        for (int item : crossfadeMovingItems(clipId)) {
++            firstItem = qMin(firstItem, getItemPosition(item));
++        }
++        position = qMax(position, getClipPosition(clipId) - firstItem);
++    }
+     if (currentPos == position && sourceTrackId == trackId) {
+         TRACE_RES(position);
          return {position, trackId};
      }
      bool isInGroup = m_groups->isInGroup(clipId);
@@ -567,7 +843,7 @@
          // Same track move, check if there is a mix and limit move
          std::pair<MixInfo, MixInfo> mixData = getTrackById_const(trackId)->getMixInfo(clipId);
          if (mixData.first.firstClipId > -1) {
-@@ -1715,6 +1721,26 @@
+@@ -1715,6 +1777,26 @@
      // we check if move is possible
      bool possible = fakeMove ? requestFakeClipMove(clipId, trackId, position, true, false, false)
                               : requestClipMove(clipId, trackId, position, moveMirrorTracks, true, false, false);
@@ -594,7 +870,7 @@
      if (possible) {
          TRACE_RES(position);
          if (fakeMove) {
-@@ -1905,7 +1931,7 @@
+@@ -1905,7 +1987,7 @@
      return {currentPos, currentTrack};
  }
  
@@ -603,7 +879,200 @@
                                          Fun &undo, Fun &redo)
  {
      QString bid = binClipId;
-@@ -2822,6 +2848,42 @@
+@@ -2123,6 +2205,48 @@
+     if (useTargets && m_audioTarget.isEmpty() && m_videoTarget == -1) {
+         useTargets = false;
+     }
++    const int freeLayoutStreams = useTargets ? -1 : freeLayoutDropStreams(binClipId, trackId);
++    if (freeLayoutStreams >= 0) {
++        // Catavan (free track layout): video on trackId, each audio stream on the audio tracks right below it, created when missing
++        const int playtime = duration + 1;
++        if (m_editMode == TimelineMode::NormalEdit && !getTrackById_const(trackId)->isAvailable(position, playtime, -1)) {
++            // Same as below: try to end the clip where the free space ends
++            int newStart = getTrackById_const(trackId)->getBlankEnd(position, -1) - duration;
++            if (getTrackById_const(trackId)->isAvailable(newStart, playtime, -1)) {
++                position = newStart;
++            } else {
++                return false;
++            }
++        }
++        QList<int> streams = master->activeStreams().keys();
++        std::sort(streams.begin(), streams.end());
++        const QList<int> audioTids =
++            freeLayoutAudioTracks(trackId, position, playtime, int(streams.count()), false, effectiveFinalMove, local_undo, local_redo);
++        res = requestClipCreation(binIdWithInOut, id, PlaylistState::VideoOnly, -1, 1.0, false, local_undo, local_redo);
++        res = res && (requestClipMove(id, trackId, position, true, refreshView, logUndo, effectiveFinalMove, local_undo, local_redo) ==
++                      TimelineModel::MoveSuccess);
++        std::unordered_set<int> createdClips = {id};
++        for (int i = 0; res && i < audioTids.count(); ++i) {
++            int audioId = -1;
++            res = requestClipCreation(binIdWithInOut, audioId, PlaylistState::AudioOnly, streams.at(i), 1.0, false, local_undo, local_redo);
++            res = res && (requestClipMove(audioId, audioTids.at(i), position, true, refreshView, logUndo, logUndo, local_undo, local_redo) ==
++                          TimelineModel::MoveSuccess);
++            if (res) {
++                createdClips.insert(audioId);
++            }
++        }
++        if (res && createdClips.size() > 1) {
++            res = requestClipsGroup(createdClips, local_undo, local_redo, GroupType::AVSplit) > -1;
++        }
++        if (!res) {
++            bool undone = local_undo();
++            Q_ASSERT(undone);
++            id = -1;
++            return false;
++        }
++        UPDATE_UNDO_REDO(local_redo, local_undo, undo, redo);
++        return true;
++    }
+     auto promptAudioTrackCreation = [this, &trackId, &local_undo, &local_redo, &allowedTracks, useTargets,
+                                      effectiveFinalMove](int missingTracks, int streamCount,
+                                                          const QList<int> &streamsToCreate = QList<int>()) {
+@@ -2588,6 +2712,143 @@
+     return result;
+ }
+ 
++int TimelineModel::freeLayoutDropStreams(const QString &binClipId, int trackId) const
++{
++    if (!KdenliveSettings::freeTrackLayout() || !isTrack(trackId) || isAudioTrack(trackId)) {
++        return -1;
++    }
++    const QString bid = binClipId.section(QLatin1Char('/'), 0, 0);
++    if (bid.startsWith(QLatin1Char('A')) || bid.startsWith(QLatin1Char('V'))) {
++        // Audio only or video only drop
++        return -1;
++    }
++    std::shared_ptr<ProjectClip> master = pCore->projectItemModel()->getClipByBinID(bid);
++    if (!master || !master->hasAudioAndVideo()) {
++        return -1;
++    }
++    return int(master->activeStreams().count());
++}
++
++int TimelineModel::freeLayoutDropPlaytime(const QString &binClipId) const
++{
++    QString bid = binClipId.section(QLatin1Char('/'), 0, 0);
++    if (bid.startsWith(QLatin1Char('A')) || bid.startsWith(QLatin1Char('V'))) {
++        bid.remove(0, 1);
++    }
++    if (binClipId.count(QLatin1Char('/')) == 2) {
++        return binClipId.section(QLatin1Char('/'), 2, 2).toInt() - binClipId.section(QLatin1Char('/'), 1, 1).toInt() + 1;
++    }
++    std::shared_ptr<ProjectClip> master = pCore->projectItemModel()->getClipByBinID(bid);
++    return master ? master->getFramePlaytime() : 0;
++}
++
++int TimelineModel::freeLayoutPushPosition(int trackId, int position, const std::unordered_set<int> &ignoredClips)
++{
++    // As insertClipPushing: a drop inside a clip of the video track goes after that clip
++    int pos = qMax(0, position);
++    for (int i = 0; i < 50; i++) {
++        int newPos = pos;
++        for (int cid : getItemsInRange(trackId, pos, pos + 1, false)) {
++            if (isClip(cid) && ignoredClips.count(cid) == 0 && getClipPosition(cid) < pos) {
++                newPos = qMax(newPos, getClipPosition(cid) + getClipPlaytime(cid));
++            }
++        }
++        if (newPos == pos) {
++            break;
++        }
++        pos = newPos;
++    }
++    return pos;
++}
++
++QList<int> TimelineModel::freeLayoutPlan(int trackId, int position, int playtime, int streams, bool pushing, int &insertPos,
++                                         const std::unordered_set<int> &ignoredClips, const QList<int> &ignoredTracks)
++{
++    QList<int> result;
++    insertPos = isTrack(trackId) ? getTrackPosition(trackId) : 0;
++    if (streams <= 0 || !isTrack(trackId)) {
++        return result;
++    }
++    // New tracks go below the block of audio tracks under trackId (right under trackId when there is none)
++    for (int pos = insertPos - 1; pos >= 0 && result.count() < streams; --pos) {
++        const int tid = getTrackIndexFromPosition(pos);
++        const auto track = getTrackById_const(tid);
++        if (!track->isAudioTrack()) {
++            break;
++        }
++        insertPos = pos;
++        if (track->isLocked() || ignoredTracks.contains(tid)) {
++            continue;
++        }
++        bool usable = true;
++        if (m_editMode == TimelineMode::NormalEdit) {
++            // Pushing: only a clip crossing position is in the way, the others will be pushed
++            const int end = pushing ? position + 1 : position + qMax(1, playtime);
++            for (int cid : getItemsInRange(tid, position, end, false)) {
++                if (isClip(cid) && ignoredClips.count(cid) == 0 && (!pushing || getClipPosition(cid) < position)) {
++                    usable = false;
++                    break;
++                }
++            }
++        }
++        if (usable) {
++            result << tid;
++        }
++    }
++    return result;
++}
++
++QList<int> TimelineModel::freeLayoutAudioTracks(int trackId, int position, int playtime, int streams, bool pushing, bool create, Fun &undo, Fun &redo)
++{
++    if (!m_forcedFreeLayoutTracks.isEmpty()) {
++        // Catavan: tracks chosen by the drop preview (TimelineController::insertDropPreview)
++        return m_forcedFreeLayoutTracks.mid(0, streams);
++    }
++    int insertPos = 0;
++    QList<int> result = freeLayoutPlan(trackId, position, playtime, streams, pushing, insertPos);
++    if (!create || result.count() >= streams) {
++        return result;
++    }
++    Fun clean_compositing = [this]() {
++        removeTrackCompositing();
++        return true;
++    };
++    Fun rebuild_compositing = [this]() {
++        buildTrackCompositing(true);
++        return true;
++    };
++    clean_compositing();
++    Fun local_undo = []() { return true; };
++    Fun local_redo = []() { return true; };
++    bool ok = true;
++    while (ok && result.count() < streams) {
++        int newTid = -1;
++        // Inserting at the same position each time puts every new track below the previous one
++        ok = requestTrackInsertion(insertPos, newTid, QString(), true, local_undo, local_redo, false);
++        if (ok) {
++            result << newTid;
++        }
++    }
++    rebuild_compositing();
++    if (!ok) {
++        // Remove the tracks created here, keep the ones that existed before
++        local_undo();
++        rebuild_compositing();
++        QList<int> existing;
++        for (int tid : std::as_const(result)) {
++            if (isTrack(tid)) {
++                existing << tid;
++            }
++        }
++        return existing;
++    }
++    PUSH_FRONT_LAMBDA(clean_compositing, local_redo);
++    PUSH_FRONT_LAMBDA(clean_compositing, local_undo);
++    PUSH_LAMBDA(rebuild_compositing, local_redo);
++    PUSH_LAMBDA(rebuild_compositing, local_undo);
++    UPDATE_UNDO_REDO(local_redo, local_undo, undo, redo);
++    return result;
++}
+ 
+ bool TimelineModel::requestItemDeletion(int itemId, Fun &undo, Fun &redo, bool logUndo)
+ {
+@@ -2822,6 +3083,42 @@
      return false;
  }
  
@@ -646,7 +1115,7 @@
  std::unordered_set<int> TimelineModel::getItemsInRange(int trackId, int start, int end, bool listCompositions)
  {
      Q_UNUSED(listCompositions)
-@@ -2942,15 +3004,17 @@
+@@ -2942,15 +3239,17 @@
      audio_delta = video_delta = delta_track;
  
      if (delta_track != 0) {
@@ -666,7 +1135,7 @@
                  audio_delta = -delta_track;
              } else {
                  audio_delta = 0;
-@@ -3332,7 +3396,8 @@
+@@ -3332,7 +3631,8 @@
              if (!upperTrackIsAudio) {
                  // Dragging an audio clip up, check that upper video clip has an available video track
                  int targetPos = upperTrack - delta_track;
@@ -676,7 +1145,7 @@
                      delta_track = 0;
                  }
              } else {
-@@ -3349,13 +3414,14 @@
+@@ -3349,13 +3649,14 @@
          for (const std::pair<int, int> &item : sorted_clips) {
              int currentTrack = getClipTrackId(item.first);
              int trackOffset = delta_track;
@@ -694,7 +1163,7 @@
              }
              int newTrackPosition = getTrackPosition(currentTrack) + trackOffset;
              if (newTrackPosition < 0 || newTrackPosition >= int(m_allTracks.size())) {
-@@ -3479,11 +3545,13 @@
+@@ -3479,14 +3780,25 @@
                  old_forced_track[item.first] = m_allCompositions[item.first]->getForcedTrack();
              }
          }
@@ -710,7 +1179,91 @@
          }
      }
  
-@@ -3965,7 +4033,7 @@
++    if (delta_track != 0) {
++        // Catavan (groupTracksIndependent): the clips that keep their track take their mixes along, as on a same track move
++        for (auto it = clipsByTrack.cbegin(); it != clipsByTrack.cend(); ++it) {
++            const int d = getTrackById_const(it.key())->isAudioTrack() ? audio_delta : video_delta;
++            if ((d == 0 || !moveMirrorTracks) && !tracksWithMix.contains(it.key())) {
++                tracksWithMix << it.key();
++            }
++        }
++    }
+     Fun sync_mix = [this, tracksWithMix, finalMove]() {
+         if (!finalMove) {
+             return true;
+@@ -3550,11 +3862,71 @@
+             }
+         }
+         PUSH_LAMBDA(sync_mix, local_undo);
++        // Catavan (fast ripple): on a track where every clip from the first moved one on moves (a ripple, the Auto
++        // Ripple drag, the spacer), the blank before them changes once instead of each clip being removed and
++        // inserted again (each costs a refresh of the whole playlist: 1 s for 300 clips after the moved one). Also for
++        // rippleShift (Auto Ripple delete and trim), which passes revertMove: the shift checks the room itself
++        QSet<int> shiftedTracks;
++        if (finalMove && delta_pos != 0) {
++            for (auto it = clipsByTrack.cbegin(); it != clipsByTrack.cend(); ++it) {
++                const int tid = it.key();
++                if ((!allowedTracks.isEmpty() && !allowedTracks.contains(tid)) || it.value().size() < 2) {
++                    continue;
++                }
++                auto track = getTrackById(tid);
++                if (track->isLocked()) {
++                    continue;
++                }
++                int from = INT_MAX;
++                for (int cid : it.value()) {
++                    from = std::min(from, m_allClips[cid]->getPosition());
++                }
++                bool whole = true;
++                for (const auto &clip : track->m_allClips) {
++                    if (clip.second->getPosition() >= from && it.value().count(clip.first) == 0) {
++                        whole = false;
++                        break;
++                    }
++                }
++                // The mixes of the moved clips must be between moved clips (the transitions follow in sync_mix)
++                for (int cid : it.value()) {
++                    if (!whole) {
++                        break;
++                    }
++                    if (mixDataArray.contains(cid)) {
++                        const std::pair<MixInfo, MixInfo> &mix = mixDataArray[cid];
++                        if ((mix.first.firstClipId > -1 && it.value().count(mix.first.firstClipId) == 0) ||
++                            (mix.second.secondClipId > -1 && it.value().count(mix.second.secondClipId) == 0)) {
++                            whole = false;
++                        }
++                    }
++                }
++                if (!whole || !track->canShiftClipsFrom(from, delta_pos)) {
++                    continue;
++                }
++                const int duration = track->trackDuration();
++                Fun operation = track->shiftClipsFrom_lambda(from, delta_pos, true);
++                Fun reverse = track->shiftClipsFrom_lambda(from + delta_pos, -delta_pos, true);
++                if (!operation()) {
++                    bool undone = local_undo();
++                    Q_ASSERT(undone);
++                    return false;
++                }
++                UPDATE_UNDO_REDO(operation, reverse, local_undo, local_redo);
++                if (duration != track->trackDuration()) {
++                    track->adjustStackLength(duration, track->trackDuration(), local_undo, local_redo);
++                }
++                shiftedTracks << tid;
++            }
++        }
+         for (const std::pair<int, int> &item : sorted_clips) {
+             int current_track_id = getClipTrackId(item.first);
+             if (!allowedTracks.isEmpty() && !allowedTracks.contains(current_track_id)) {
+                 continue;
+             }
++            if (shiftedTracks.contains(current_track_id)) {
++                continue;
++            }
+             int current_in = item.second;
+             int target_position = current_in + delta_pos;
+             ok = requestClipMove(item.first, current_track_id, target_position, moveMirrorTracks, updateThisView, finalMove, finalMove, local_undo, local_redo,
+@@ -3965,7 +4337,7 @@
          }
          int trackDuration = getTrackById_const(tid)->trackDuration();
          result = getTrackById(tid)->requestClipDeletion(id, true, false, undo, redo, false, false);
@@ -719,7 +1272,23 @@
          result = result && requestClipTimeWarp(id, speed, pitchCompensate, true, undo, redo);
          result = result && requestItemResize(id, itemSize, true, true, undo, redo);
          result = result && getTrackById(tid)->requestClipInsertion(id, pos, true, false, undo, redo, false, false);
-@@ -4384,6 +4452,10 @@
+@@ -4034,6 +4406,15 @@
+     Fun temp_redo = []() { return true; };
+     bool skipSnaps = snapDistance <= 0;
+     bool sizeUpdated = false;
++    if (checkMix && isClip(itemId) && KdenliveSettings::overlapCrossfade()) {
++        // Catavan: a clip never ends up covered by the clip it crossfades with, its other edge stops before that
++        std::pair<MixInfo, MixInfo> mixData = getTrackById_const(trackId)->getMixInfo(itemId);
++        if (right && mixData.first.firstClipId > -1) {
++            requestedSize = qMax(requestedSize, mixData.first.firstClipInOut.second - currentIn + 1);
++        } else if (!right && mixData.second.secondClipId > -1) {
++            requestedSize = qMax(requestedSize, currentOut - mixData.second.secondClipInOut.first + 1);
++        }
++    }
+     if (checkMix && right && (requestedSize > currentOut - currentIn) && isClip(itemId)) {
+         int playlist = -1;
+         if (getTrackById_const(trackId)->hasEndMix(itemId)) {
+@@ -4384,6 +4765,10 @@
              // Only resize group elements if it is an avsplit
              items = m_groups->getLeaves(groupId);
          }*/
@@ -730,7 +1299,7 @@
          for (int id : items) {
              if (id == itemId) {
                  continue;
-@@ -4392,11 +4464,12 @@
+@@ -4392,11 +4777,12 @@
              int end = start + getItemPlaytime(id);
              bool resizeMix = false;
              if (right) {
@@ -745,13 +1314,46 @@
                  all_items.insert(id);
                  resizeMix = true;
              }
-@@ -4478,6 +4551,26 @@
+@@ -4478,6 +4864,59 @@
                  }
              }
          }
++        if (id != itemId && isClip(id) && trackId > -1 && KdenliveSettings::overlapCrossfade()) {
++            // Catavan: as in requestItemResizeInfo, a grouped clip is not left covered by the clip it crossfades with
++            std::pair<MixInfo, MixInfo> mixData = getTrackById_const(trackId)->getMixInfo(id);
++            if (right && mixData.first.firstClipId > -1) {
++                finalSize = qMax(finalSize, mixData.first.firstClipInOut.second - getItemPosition(id) + 1);
++            } else if (!right && mixData.second.secondClipId > -1) {
++                finalSize = qMax(finalSize, getItemPosition(id) + getItemPlaytime(id) - mixData.second.secondClipInOut.first + 1);
++            }
++        }
 +        if (KdenliveSettings::groupTrimPush() && id != itemId && isClip(id)) {
 +            // Catavan: a grouped clip that follows the edge stops at the end of its own material, the dragged clip goes on
 +            int currentDuration = getItemPlaytime(id);
++            if (finalSize > currentDuration && trackId > -1) {
++                // Growing, it stops at the next clip on its track (a clip with a crossfade at its other end is in the
++                // other playlist of the track, so the resize alone would not see that clip), unless it crossfades with it
++                auto track = getTrackById_const(trackId);
++                const auto mixData = track->getMixInfo(id);
++                if (right ? mixData.second.secondClipId == -1 : mixData.first.firstClipId == -1) {
++                    const int start = getItemPosition(id);
++                    const int end = start + currentDuration;
++                    int limit = right ? INT_MAX : 0;
++                    for (const auto &other : track->m_allClips) {
++                        if (other.first == id) {
++                            continue;
++                        }
++                        const int otherStart = other.second->getPosition();
++                        const int otherEnd = otherStart + other.second->getPlaytime();
++                        if (right && otherStart >= end) {
++                            limit = qMin(limit, otherStart);
++                        } else if (!right && otherEnd <= start) {
++                            limit = qMax(limit, otherEnd);
++                        }
++                    }
++                    finalSize = qMin(finalSize, right ? limit - start : end - limit);
++                }
++            }
 +            if (finalSize > currentDuration) {
 +                int maxDuration = m_allClips[id]->getMaxDuration();
 +                if (maxDuration > 0) {
@@ -772,19 +1374,100 @@
          if (finalSize < 1) {
              // Abort resize
              result = false;
-@@ -4525,7 +4618,10 @@
+@@ -4518,6 +4957,7 @@
+     Fun local_undo = []() { return true; };
+     Fun local_redo = []() { return true; };
+     bool result = false;
++    Fun restore_mix = []() { return true; };
+     if (isClip(itemId)) {
+         bool hasMix = false;
+         int tid = m_allClips[itemId]->getCurrentTrackId();
+@@ -4525,7 +4965,11 @@
              std::pair<MixInfo, MixInfo> mixData = getTrackById_const(tid)->getMixInfo(itemId);
              if (right && mixData.second.firstClipId > -1) {
                  hasMix = true;
 -                if (mixData.second.firstClipInOut.first + size < mixData.second.secondClipInOut.first) {
 +                if (mixData.second.firstClipInOut.first + size < mixData.second.secondClipInOut.first && !logUndo && m_crossfadeTrim.clipId > -1) {
-+                    // Catavan: the preview of a crossfade trim keeps the mix (requestCrossfadeTrim removes it)
-+                    size = mixData.second.secondClipInOut.first - mixData.second.firstClipInOut.first + 1;
++                    // Catavan: the preview of a crossfade trim keeps the mix (requestCrossfadeTrim removes it), with a frame
++                    // on each side of its cut
++                    size = mixData.second.secondClipInOut.first - mixData.second.firstClipInOut.first + 2;
 +                } else if (mixData.second.firstClipInOut.first + size < mixData.second.secondClipInOut.first) {
                      // Resize is outside mix zone, remove mix
                      removeMixWithUndo(mixData.second.secondClipId, undo, redo);
                  } else {
-@@ -5138,6 +5234,83 @@
+@@ -4557,9 +5001,9 @@
+                     return true;
+                 };
+                 local_update();
+-                if (logUndo) {
+-                    UPDATE_UNDO_REDO(local_update, local_update_undo, local_undo, local_redo);
+-                }
++                restore_mix = local_update_undo;
++                // Catavan: without logUndo too, a group resize that aborts undoes the members already resized
++                UPDATE_UNDO_REDO(local_update, local_update_undo, local_undo, local_redo);
+             } else {
+                 hasMix = mixData.second.firstClipId > -1 || mixData.first.firstClipId > -1;
+             }
+@@ -4572,6 +5016,9 @@
+     }
+     if (result) {
+         UPDATE_UNDO_REDO(local_redo, local_undo, undo, redo);
++    } else {
++        // Catavan: a refused resize (no more material) must not change the mix
++        restore_mix();
+     }
+     return result;
+ }
+@@ -5112,6 +5559,48 @@
+     return groupId;
+ }
+ 
++int TimelineModel::requestClipsGroupFlat(const std::unordered_set<int> &ids)
++{
++    QWriteLocker locker(&m_lock);
++    TRACE(ids);
++    requestClearSelection();
++    Fun undo = []() { return true; };
++    Fun redo = []() { return true; };
++    bool result = true;
++    // Flat groups, as in Vegas: the groups of the items are dissolved and everything joins one group (audio/video pairs
++    // stay linked)
++    std::unordered_set<int> units;
++    std::function<void(int)> dissolve = [&](int gid) {
++        if (!isGroup(gid) || m_groups->getType(gid) != GroupType::Normal) {
++            units.insert(gid);
++            return;
++        }
++        const std::unordered_set<int> children = m_groups->getDirectChildren(gid);
++        if (!m_groups->ungroupItem(gid, undo, redo)) {
++            result = false;
++            return;
++        }
++        for (int child : children) {
++            dissolve(child);
++        }
++    };
++    std::unordered_set<int> roots;
++    std::transform(ids.begin(), ids.end(), std::inserter(roots, roots.begin()), [&](int id) { return m_groups->getRootId(id); });
++    for (int root : roots) {
++        dissolve(root);
++    }
++    int groupId = result && units.size() > 1 ? requestClipsGroup(units, undo, redo) : -1;
++    if (groupId == -1) {
++        bool undone = undo();
++        Q_ASSERT(undone);
++        TRACE_RES(-1);
++        return -1;
++    }
++    PUSH_UNDO(undo, redo, i18n("Group clips"));
++    TRACE_RES(groupId);
++    return groupId;
++}
++
+ bool TimelineModel::requestClipsUngroup(const std::unordered_set<int> &itemIds, bool logUndo)
+ {
+     QWriteLocker locker(&m_lock);
+@@ -5138,6 +5627,93 @@
      return result;
  }
  
@@ -793,17 +1476,11 @@
 +    QWriteLocker locker(&m_lock);
 +    TRACE(itemIds, logUndo);
 +    requestClearSelection();
-+    // The unit that leaves: the item, or its audio/video pair when the pair is inside a larger group
++    // Flat groups, as in Vegas: only the picked items leave, even a part of an audio/video pair
 +    std::unordered_set<int> units;
 +    for (int id : itemIds) {
-+        int unit = id;
-+        for (int parent = m_groups->getDirectAncestor(id); parent != -1; parent = m_groups->getDirectAncestor(parent)) {
-+            if (m_groups->getType(parent) == GroupType::AVSplit && m_groups->getDirectAncestor(parent) != -1) {
-+                unit = parent;
-+            }
-+        }
-+        if (m_groups->getDirectAncestor(unit) != -1) {
-+            units.insert(unit);
++        if (m_groups->getDirectAncestor(id) != -1) {
++            units.insert(id);
 +        }
 +    }
 +    if (units.empty()) {
@@ -813,40 +1490,56 @@
 +    Fun undo = []() { return true; };
 +    Fun redo = []() { return true; };
 +    bool result = true;
-+    // Rebuilds the subtree of gid without the units: each group on the way is destructed (its children become roots)
-+    // and grouped again with what remains. Returns the id of the remaining subtree, -1 when nothing remains.
-+    std::function<int(int)> rebuild = [&](int gid) -> int {
++    // Two clips of the same media, one on an audio track and one on a video track: still an audio/video pair
++    auto isPair = [this](const std::unordered_set<int> &ids) {
++        if (ids.size() != 2) {
++            return false;
++        }
++        const int first = *ids.begin();
++        const int second = *std::next(ids.begin());
++        if (!isClip(first) || !isClip(second) || getClipBinId(first) != getClipBinId(second)) {
++            return false;
++        }
++        return isAudioTrack(getClipTrackId(first)) != isAudioTrack(getClipTrackId(second));
++    };
++    // What remains of the subtree of gid without the units: gid itself when no unit is inside, else the remaining items,
++    // flattened (each group on the way is destructed; a pair left whole keeps its link)
++    std::function<std::unordered_set<int>(int)> rebuild = [&](int gid) -> std::unordered_set<int> {
 +        if (units.count(gid) > 0) {
-+            return -1;
++            return {};
 +        }
 +        const std::unordered_set<int> subtree = m_groups->getSubtree(gid);
 +        if (!isGroup(gid) || std::none_of(subtree.begin(), subtree.end(), [&](int id) { return units.count(id) > 0; })) {
-+            return gid;
++            return {gid};
 +        }
-+        GroupType type = m_groups->getType(gid);
++        const GroupType type = m_groups->getType(gid);
 +        const std::unordered_set<int> children = m_groups->getDirectChildren(gid);
 +        if (!m_groups->ungroupItem(gid, undo, redo)) {
 +            result = false;
-+            return gid;
++            return {gid};
 +        }
 +        std::unordered_set<int> kept;
 +        for (int child : children) {
-+            int remaining = rebuild(child);
-+            if (remaining > -1) {
-+                kept.insert(remaining);
-+            }
++            const auto remaining = rebuild(child);
++            kept.insert(remaining.begin(), remaining.end());
 +        }
-+        if (kept.size() < 2) {
-+            return kept.empty() ? -1 : *kept.begin();
++        if (type == GroupType::AVSplit && isPair(kept)) {
++            int pair = m_groups->groupItems(kept, undo, redo, GroupType::AVSplit);
++            result = result && pair > -1;
++            return {pair};
 +        }
-+        int newGroup = m_groups->groupItems(kept, undo, redo, type);
-+        result = result && newGroup > -1;
-+        return newGroup;
++        return kept;
 +    };
 +    std::unordered_set<int> roots;
 +    std::transform(units.begin(), units.end(), std::inserter(roots, roots.begin()), [&](int id) { return m_groups->getRootId(id); });
 +    for (int root : roots) {
-+        rebuild(root);
++        const GroupType type = m_groups->getType(root);
++        const auto kept = rebuild(root);
++        if (result && kept.size() > 1) {
++            // What remains stays one group
++            int newGroup = m_groups->groupItems(kept, undo, redo, type == GroupType::AVSplit && !isPair(kept) ? GroupType::Normal : type);
++            result = newGroup > -1;
++        }
 +    }
 +    if (!result) {
 +        bool undone = undo();
@@ -868,7 +1561,40 @@
  bool TimelineModel::requestClipUngroup(int itemId, bool logUndo)
  {
      QWriteLocker locker(&m_lock);
-@@ -7083,11 +7256,11 @@
+@@ -5250,7 +5826,7 @@
+     };
+ 
+     Fun local_name_update = [position, audioTrack, this]() {
+-        if (KdenliveSettings::audiotracksbelow() == 0) {
++        if (KdenliveSettings::audiotracksbelow() == 0 && !KdenliveSettings::freeTrackLayout()) {
+             _resetView();
+         } else {
+             if (audioTrack) {
+@@ -5447,11 +6023,11 @@
+     if (!isTrack(trackId)) {
+         return false;
+     }
+-    const int targetTrackId = up ? getNextTrackId(trackId) : getPreviousTrackId(trackId);
++    const int targetTrackId = getMoveTrackTarget(trackId, up);
+     if (targetTrackId == trackId || !isTrack(targetTrackId)) {
+         return false;
+     }
+-    if (isAudioTrack(trackId) != isAudioTrack(targetTrackId)) {
++    if (isAudioTrack(trackId) != isAudioTrack(targetTrackId) && !KdenliveSettings::freeTrackLayout()) {
+         return false;
+     }
+ 
+@@ -6848,7 +7424,8 @@
+ 
+     mlt_service nextservice = mlt_service_get_producer(field->get_service());
+     mlt_service_type mlt_type = mlt_service_identify(nextservice);
+-    while (nextservice != nullptr) {
++    // Catavan: past the multitrack the chain goes into the top track, whose mixes are not compositions
++    while (nextservice != nullptr && mlt_service_identify(nextservice) != mlt_service_multitrack_type) {
+         if (mlt_type == mlt_service_transition_type) {
+             auto tr = mlt_transition(nextservice);
+             if (mlt_properties_get_int(MLT_TRANSITION_PROPERTIES(tr), "internal_added") > 0) {
+@@ -7083,11 +7660,11 @@
      int oldOut = oldIn + getClipPlaytime(clipId);
      int currentSubplaylist = m_allClips[clipId]->getSubPlaylistIndex();
      int maxDuration = m_allClips[clipId]->getMaxDuration();
@@ -882,7 +1608,7 @@
      }
      int audioStream = m_allClips[clipId]->getIntProperty(QStringLiteral("audio_index"));
      bool timeremap = m_allClips[clipId]->hasTimeRemap();
-@@ -7183,7 +7356,7 @@
+@@ -7183,7 +7760,7 @@
      notifyChange(modelIndex, modelIndex, roles);
  }
  
@@ -891,7 +1617,7 @@
  {
      QWriteLocker locker(&m_lock);
      Fun local_undo = []() { return true; };
-@@ -7271,10 +7444,10 @@
+@@ -7271,10 +7848,10 @@
      return success;
  }
  
@@ -904,7 +1630,52 @@
          return true;
      }
      TRACE(clipId, speed);
-@@ -8494,3 +8667,626 @@
+@@ -7421,6 +7998,19 @@
+     return trackId;
+ }
+ 
++int TimelineModel::getMoveTrackTarget(int trackId, bool up)
++{
++    if (KdenliveSettings::freeTrackLayout()) {
++        // Catavan: free track layout, the adjacent track whatever its kind
++        const int pos = getTrackPosition(trackId) + (up ? 1 : -1);
++        if (pos < 0 || pos >= getTracksCount()) {
++            return trackId;
++        }
++        return getTrackIndexFromPosition(pos);
++    }
++    return up ? getNextTrackId(trackId) : getPreviousTrackId(trackId);
++}
++
+ int TimelineModel::getNextTrackId(int trackId)
+ {
+     READ_LOCK();
+@@ -7733,8 +8323,24 @@
+     }
+ }
+ 
++void TimelineModel::setEditFrozen(bool frozen)
++{
++    if (m_editFrozen == frozen) {
++        return;
++    }
++    m_editFrozen = frozen;
++    for (const auto &track : m_allTracks) {
++        QModelIndex ix = makeTrackIndexFromID(track->getId());
++        Q_EMIT dataChanged(ix, ix, {TimelineModel::IsLockedRole});
++    }
++}
++
+ void TimelineModel::setTrackLockedState(int trackId, bool lock)
+ {
++    if (m_editFrozen) {
++        // Catavan: the pause pre-edit keeps every track locked until it ends
++        return;
++    }
+     QWriteLocker locker(&m_lock);
+     TRACE(trackId, lock);
+     Fun undo = []() { return true; };
+@@ -8494,3 +9100,702 @@
      }
      return {};
  }
@@ -944,6 +1715,30 @@
 +    const std::unordered_set<int> items = crossfadeMovingItems(clipId);
 +    // A clip that stays can be overlapped by one moved clip only
 +    std::unordered_set<int> overlapped;
++    // The clips that stay on each track, by start: found by a binary search for each moved clip (looking at every clip
++    // of the track for each moved clip took 30 ms per mouse move with 300 clips after the dragged one, Auto Ripple)
++    struct Stay
++    {
++        int start;
++        int end;
++        int id;
++    };
++    std::unordered_map<int, std::vector<Stay>> stayingClips;
++    auto staying = [this, &items, &stayingClips](int tid) -> const std::vector<Stay> & {
++        auto found = stayingClips.find(tid);
++        if (found != stayingClips.end()) {
++            return found->second;
++        }
++        std::vector<Stay> &list = stayingClips[tid];
++        for (const auto &other : getTrackById_const(tid)->m_allClips) {
++            if (items.count(other.first) == 0) {
++                const int start = other.second->getPosition();
++                list.push_back({start, start + other.second->getPlaytime(), other.first});
++            }
++        }
++        std::sort(list.begin(), list.end(), [](const Stay &a, const Stay &b) { return a.start < b.start; });
++        return list;
++    };
 +    for (int item : items) {
 +        if (!isClip(item)) {
 +            // Compositions and subtitles move along, they don't crossfade
@@ -962,22 +1757,25 @@
 +        auto track = getTrackById_const(tid);
 +        int before = -1, after = -1;
 +        int beforeLength = 0, afterStart = 0, afterLength = 0;
-+        for (const auto &other : track->m_allClips) {
-+            if (items.count(other.first) > 0) {
-+                continue;
-+            }
-+            int otherStart = other.second->getPosition();
-+            int otherEnd = otherStart + other.second->getPlaytime();
-+            if (otherEnd <= pos || otherStart >= end) {
++        const std::vector<Stay> &stay = staying(tid);
++        // From the first clip starting at pos or later, back over the clips (two at most, with a mix) still under pos
++        size_t first = size_t(std::lower_bound(stay.begin(), stay.end(), pos, [](const Stay &a, int p) { return a.start < p; }) - stay.begin());
++        while (first > 0 && stay[first - 1].end > pos) {
++            --first;
++        }
++        for (size_t k = first; k < stay.size() && stay[k].start < end; ++k) {
++            const int otherStart = stay[k].start;
++            const int otherEnd = stay[k].end;
++            if (otherEnd <= pos) {
 +                continue;
 +            }
 +            if (otherStart < pos && otherEnd < end && before == -1) {
 +                // Its end is under the start of the moved clip
-+                before = other.first;
++                before = stay[k].id;
 +                beforeLength = otherEnd - pos;
 +            } else if (otherStart > pos && otherEnd > end && after == -1) {
 +                // Its start is under the end of the moved clip
-+                after = other.first;
++                after = stay[k].id;
 +                afterStart = otherStart;
 +                afterLength = end - otherStart;
 +            } else {
@@ -1038,7 +1836,44 @@
 +    QVariantList result;
 +    std::vector<CrossfadeOverlap> overlaps;
 +    if (canCrossfadeDrag(clipId) && planCrossfadeMove(clipId, 0, &overlaps)) {
-+        for (const auto &overlap : overlaps) {
++        // The mixes of the moved clips with clips that stay follow the overlap that is left (none: hidden)
++        const std::unordered_set<int> items = crossfadeMovingItems(clipId);
++        std::vector<bool> mixOverlap(overlaps.size(), false);
++        auto addMix = [this, &result, &overlaps, &mixOverlap](int firstId, int secondId) {
++            int length = 0;
++            int start = 0;
++            for (size_t i = 0; i < overlaps.size(); i++) {
++                if (overlaps[i].firstId == firstId && overlaps[i].secondId == secondId) {
++                    length = overlaps[i].length;
++                    start = overlaps[i].start;
++                    mixOverlap[i] = true;
++                    break;
++                }
++            }
++            result << QVariant(QVariantMap{{QStringLiteral("mixClip"), secondId},
++                                           {QStringLiteral("trackId"), getClipTrackId(secondId)},
++                                           {QStringLiteral("mixFirst"), firstId},
++                                           {QStringLiteral("firstTrackId"), getClipTrackId(firstId)},
++                                           {QStringLiteral("start"), start},
++                                           {QStringLiteral("length"), length}});
++        };
++        for (int item : items) {
++            if (!isClip(item) || getClipTrackId(item) == -1) {
++                continue;
++            }
++            std::pair<MixInfo, MixInfo> mixData = getTrackById_const(getClipTrackId(item))->getMixInfo(item);
++            if (mixData.first.firstClipId > -1 && items.count(mixData.first.firstClipId) == 0) {
++                addMix(mixData.first.firstClipId, item);
++            }
++            if (mixData.second.secondClipId > -1 && items.count(mixData.second.secondClipId) == 0) {
++                addMix(item, mixData.second.secondClipId);
++            }
++        }
++        for (size_t i = 0; i < overlaps.size(); i++) {
++            if (mixOverlap[i]) {
++                continue;
++            }
++            const auto &overlap = overlaps[i];
 +            result << QVariant(QVariantMap{{QStringLiteral("trackId"), overlap.trackId},
 +                                           {QStringLiteral("start"), overlap.start},
 +                                           {QStringLiteral("length"), overlap.length}});
@@ -1147,15 +1982,17 @@
 +    auto adjustEdges = [this, &edges, &local_undo, &local_redo](bool shrink) {
 +        for (const auto &e : edges) {
 +            const std::shared_ptr<ClipModel> &clip = m_allClips[e.first];
++            // With a mix left on the clip it overlaps the other playlist: the resize (and its undo) must know
++            const bool hasMix = getTrackById_const(clip->getCurrentTrackId())->hasMix(e.first);
 +            int head = clip->getIn() - e.second.fullIn;
 +            if (shrink ? head < e.second.head : head > e.second.head) {
-+                if (!clip->requestResize(clip->getPlaytime() + head - e.second.head, false, local_undo, local_redo)) {
++                if (!clip->requestResize(clip->getPlaytime() + head - e.second.head, false, local_undo, local_redo, true, hasMix)) {
 +                    return false;
 +                }
 +            }
 +            int tail = e.second.fullOut - clip->getOut();
 +            if (shrink ? tail < e.second.tail : tail > e.second.tail) {
-+                if (!clip->requestResize(clip->getPlaytime() + tail - e.second.tail, true, local_undo, local_redo)) {
++                if (!clip->requestResize(clip->getPlaytime() + tail - e.second.tail, true, local_undo, local_redo, true, hasMix)) {
 +                    return false;
 +                }
 +            }
@@ -1321,13 +2158,23 @@
 +        if (!follows || item.mixPartner == -2) {
 +            continue;
 +        }
-+        const bool growing = right ? edge > item.end : edge < item.start;
++        // As in requestItemResizeInfo: the clip is not left covered by the clip it crossfades with at its other end
++        int itemEdge = edge;
++        if (isClip(item.id)) {
++            std::pair<MixInfo, MixInfo> mixData = getTrackById_const(item.trackId)->getMixInfo(item.id);
++            if (right && mixData.first.firstClipId > -1) {
++                itemEdge = qMax(itemEdge, mixData.first.firstClipInOut.second + 1);
++            } else if (!right && mixData.second.secondClipId > -1) {
++                itemEdge = qMin(itemEdge, mixData.second.secondClipInOut.first - 1);
++            }
++        }
++        const bool growing = right ? itemEdge > item.end : itemEdge < item.start;
 +        if (item.mixPartner == -1 && !growing) {
 +            // Shrinking an edge without crossfade
-+            item.target = edge;
++            item.target = itemEdge;
 +            continue;
 +        }
-+        int target = edge;
++        int target = itemEdge;
 +        if (!isClip(item.id)) {
 +            item.target = target;
 +            continue;
@@ -1533,15 +2380,39 @@
 +}
 --- a/kdenlive-26.08.2/src/timeline2/view/timelinecontroller.cpp
 +++ b/kdenlive-26.08.2/src/timeline2/view/timelinecontroller.cpp
-@@ -28,6 +28,7 @@
+@@ -28,8 +28,10 @@
  #include "lib/audio/audioEnvelope.h"
  #include "mainwindow.h"
  #include "monitor/monitormanager.h"
 +#include "monitor/monitorproxy.h"
  #include "project/dialogs/guideslist.h"
  #include "project/projectmanager.h"
++#include "pythoninterfaces/catavanpauses.h"
  #include "timeline2/model/clipmodel.hpp"
-@@ -55,6 +56,7 @@
+ #include "timeline2/model/compositionmodel.hpp"
+ #include "timeline2/model/groupsmodel.hpp"
+@@ -38,6 +40,7 @@
+ #include "timeline2/view/dialogs/clipdurationdialog.h"
+ #include "timeline2/view/dialogs/spacerdialog.h"
+ #include "timeline2/view/dialogs/speeddialog.h"
++#include "timeline2/view/dialogs/speedrampdialog.h"
+ #include "timeline2/view/dialogs/trackdialog.h"
+ #include "timeline2/view/previewmanager.h"
+ #include "timeline2/view/timelinewidget.h"
+@@ -51,10 +54,20 @@
+ #include <KStandardGuiItem>
+ #include <KUrlRequesterDialog>
+ #include <QClipboard>
++#include <QLocale>
++#include <QCursor>
++#include <QMenu>
++#include <QElapsedTimer>
++#include <QPointer>
++#include <QProgressDialog>
++#include <QTimer>
++
++#include <optional>
+ #include <QFontDatabase>
  #include <QJsonArray>
  #include <QQuickItem>
  #include <QtMath>
@@ -1549,7 +2420,61 @@
  
  #include <memory>
  
-@@ -746,6 +748,9 @@
+@@ -73,11 +86,21 @@
+     , m_effectZone({0, 0})
+     , m_autotrackHeight(KdenliveSettings::autotrackheight())
+ {
+-    m_disablePreview = pCore->currentDoc()->getAction(QStringLiteral("disable_preview"));
+-    connect(m_disablePreview, &QAction::triggered, this, &TimelineController::disablePreview);
+-    m_disablePreview->setEnabled(false);
++    // Catavan: no window in the tests that drive the controller
++    if (pCore->window()) {
++        m_disablePreview = pCore->currentDoc()->getAction(QStringLiteral("disable_preview"));
++        connect(m_disablePreview, &QAction::triggered, this, &TimelineController::disablePreview);
++        m_disablePreview->setEnabled(false);
++    }
+     connect(pCore.get(), &Core::autoScrollChanged, this, &TimelineController::autoScrollChanged);
+     connect(pCore.get(), &Core::refreshActiveGuides, this, [this]() { m_activeSnaps.clear(); });
++    // Catavan: any other selection (clips, or a click on the empty timeline) unselects the AI suggestion
++    connect(this, &TimelineController::selectionChanged, this, [this]() {
++        if (!m_selectingAi && !m_aiSelection.isEmpty()) {
++            m_aiSelection.clear();
++            Q_EMIT aiSelectionChanged();
++        }
++    });
+     connect(pCore.get(), &Core::autoTrackHeight, this, [this](bool enable) {
+         m_autotrackHeight = enable;
+         Q_EMIT autotrackHeightChanged();
+@@ -381,6 +404,10 @@
+         return true;
+     };
+     redo_lambda();
++    if (pauseMode()) {
++        // Catavan: muting during the pause pre-edit is temporary, undone when the mode ends
++        return;
++    }
+     pCore->pushUndo(undo_lambda, redo_lambda, state == QLatin1String("3") ? i18n("Hide Track") : i18n("Enable Track"));
+ }
+ 
+@@ -741,11 +768,27 @@
+ 
+ void TimelineController::deleteSelectedClips()
+ {
++    if (pauseMode()) {
++        // Catavan: in the pause pre-edit Delete removes the selected pause marks, never clips
++        deleteSelectedPauseMarks();
++        return;
++    }
++    if (!m_aiSelection.isEmpty()) {
++        // Catavan: Delete on a selected AI suggestion dismisses it
++        const QString id = m_aiSelection;
++        m_aiSelection.clear();
++        Q_EMIT aiSelectionChanged();
++        Q_EMIT aiSuggestionDismissed(id);
++        return;
++    }
+     if (KdenliveSettings::draginprogress()) {
+         // Don't allow timeline operation while drag in progress
          pCore->displayMessage(i18n("Cannot perform operation while dragging in timeline"), ErrorMessage);
          return;
      }
@@ -1559,7 +2484,39 @@
      auto sel = m_model->getCurrentSelection();
      // Check if we are operating on a locked track
      std::unordered_set<int> trackIds;
-@@ -1240,6 +1245,34 @@
+@@ -1037,7 +1080,7 @@
+     if (!m_model->isTrack(tid) || m_model->isSubtitleTrack(tid)) {
+         return false;
+     }
+-    return m_model->getNextTrackId(tid) != tid;
++    return m_model->getMoveTrackTarget(tid, true) != tid;
+ }
+ 
+ bool TimelineController::canMoveTrackDown(int tid) const
+@@ -1048,7 +1091,7 @@
+     if (!m_model->isTrack(tid) || m_model->isSubtitleTrack(tid)) {
+         return false;
+     }
+-    return m_model->getPreviousTrackId(tid) != tid;
++    return m_model->getMoveTrackTarget(tid, false) != tid;
+ }
+ 
+ bool TimelineController::moveTrackUp(int tid)
+@@ -1228,7 +1271,12 @@
+         return;
+     }
+     m_model->requestClearSelection();
+-    m_model->requestClipsGroup(selection);
++    if (KdenliveSettings::ungroupSelectedOnly()) {
++        // Catavan: flat groups, as in Vegas: the groups in the selection join the new group instead of nesting in it
++        m_model->requestClipsGroupFlat(selection);
++    } else {
++        m_model->requestClipsGroup(selection);
++    }
+     m_model->requestSetSelection(selection);
+ }
+ 
+@@ -1240,6 +1288,34 @@
          return;
      }
      auto ids = m_model->getCurrentSelection();
@@ -1594,7 +2551,7 @@
      // ask to unselect if needed
      m_model->requestClearSelection();
      if (cid > -1) {
-@@ -1250,6 +1283,36 @@
+@@ -1250,6 +1326,44 @@
      }
  }
  
@@ -1621,17 +2578,90 @@
 +    if (itemsToSelect.empty()) {
 +        return;
 +    }
++    // Catavan (ungroupSelectedOnly): the items of the range count as clicked, so Ungroup takes them out of their groups
++    // (the selection also holds the rest of their groups, which a drag moves along)
++    std::unordered_set<int> clicked = itemsToSelect;
 +    if (addToSelect) {
 +        const auto selection = m_model->getCurrentSelection();
++        if (selection == m_clickedSelection) {
++            clicked.insert(m_clickedItems.begin(), m_clickedItems.end());
++        }
 +        itemsToSelect.insert(selection.begin(), selection.end());
 +    }
 +    m_model->requestSetSelection(itemsToSelect);
++    m_clickedItems = clicked;
++    m_clickedSelection = m_model->getCurrentSelection();
 +}
 +
  bool TimelineController::trimmingActive()
  {
      ToolType::ProjectTool tool = pCore->activeTool();
-@@ -1801,6 +1864,10 @@
+@@ -1540,11 +1654,13 @@
+         position = pCore->getMonitorPosition() - m_model->getClipPosition(cid) + m_model->getClipIn(cid);
+         position = int(position * speed);
+     }
+-    if (position < (m_model->getClipIn(cid) * speed) || position > (m_model->getClipIn(cid) * speed + m_model->getClipPlaytime(cid))) {
++    std::shared_ptr<ProjectClip> clip = pCore->bin()->getBinClip(getClipBinId(cid));
++    // Catavan: a range marker that starts before the clip in point (a pause mark) can still be deleted
++    if (!clip->getMarkerModel()->hasMarker(position) &&
++        (position < (m_model->getClipIn(cid) * speed) || position > (m_model->getClipIn(cid) * speed + m_model->getClipPlaytime(cid)))) {
+         pCore->displayMessage(i18n("Cannot find clip to edit marker"), ErrorMessage, 500);
+         return;
+     }
+-    std::shared_ptr<ProjectClip> clip = pCore->bin()->getBinClip(getClipBinId(cid));
+     GenTime pos(position, pCore->getCurrentFps());
+     clip->getMarkerModel()->removeMarker(pos);
+ }
+@@ -1560,14 +1676,15 @@
+     }
+     Q_ASSERT(m_model->isClip(cid));
+     double speed = m_model->getClipSpeed(cid);
+-    if (position < (m_model->getClipIn(cid) * speed) || position > (m_model->getClipIn(cid) * speed + m_model->getClipPlaytime(cid))) {
++    std::shared_ptr<ProjectClip> clip = pCore->bin()->getBinClip(getClipBinId(cid));
++    GenTime pos(position, pCore->getCurrentFps());
++    // Catavan: a pause mark may start before the clip in point (it is drawn when its range meets the clip)
++    if (!clip->getMarkerModel()->hasMarker(pos) &&
++        (position < (m_model->getClipIn(cid) * speed) || position > (m_model->getClipIn(cid) * speed + m_model->getClipPlaytime(cid)))) {
+         pCore->displayMessage(i18n("Cannot find clip to edit marker"), ErrorMessage, 500);
+         return;
+     }
+ 
+-    std::shared_ptr<ProjectClip> clip = pCore->bin()->getBinClip(getClipBinId(cid));
+-    GenTime pos(position, pCore->getCurrentFps());
+-
+     bool exists;
+     CommentedTime marker = clip->getMarkerModel()->getMarker(pos, &exists);
+     if (!exists || !marker.hasRange()) {
+@@ -1577,6 +1694,11 @@
+ 
+     GenTime newDuration(duration, pCore->getCurrentFps());
+     GenTime newStartTime;
++    // Catavan: a pause mark is dragged over the pieces of its media on the timeline (Clip.qml), so it may leave the
++    // piece it was grabbed on: bound it by the media, not by that piece.
++    const bool pauseMark = CatavanPauses::isPauseCategory(marker.markerType());
++    const double minStartFrame = pauseMark ? 0. : m_model->getClipIn(cid) * speed;
++    const double maxEndFrame = pauseMark ? double(clip->frameDuration()) : m_model->getClipIn(cid) * speed + m_model->getClipPlaytime(cid);
+ 
+     if (isStart) {
+         if (newPosition != -1) {
+@@ -1585,14 +1707,14 @@
+             GenTime endTime = marker.endTime();
+             newStartTime = endTime - newDuration;
+         }
+-        GenTime minStart(m_model->getClipIn(cid) * speed, pCore->getCurrentFps());
++        GenTime minStart(int(minStartFrame), pCore->getCurrentFps());
+         if (newStartTime < minStart) {
+             newStartTime = minStart;
+             newDuration = marker.endTime() - newStartTime;
+         }
+     } else {
+         newStartTime = pos;
+-        GenTime maxEnd(m_model->getClipIn(cid) * speed + m_model->getClipPlaytime(cid), pCore->getCurrentFps());
++        GenTime maxEnd(int(maxEndFrame), pCore->getCurrentFps());
+         if (newStartTime + newDuration > maxEnd) {
+             newDuration = maxEnd - newStartTime;
+         }
+@@ -1801,6 +1923,10 @@
  
  bool TimelineController::moveGuidesInRange(int start, int end, int offset, Fun &undo, Fun &redo)
  {
@@ -1642,7 +2672,19 @@
      GenTime fromPos(start, pCore->getCurrentFps());
      GenTime toPos(start + offset, pCore->getCurrentFps());
      QList<CommentedTime> guides = m_model->getGuideModel()->getMarkersInRange(start, end);
-@@ -2246,6 +2313,173 @@
+@@ -2213,6 +2339,11 @@
+     if (position == -1) {
+         position = pCore->getMonitorPosition();
+     }
++    if (pauseMode()) {
++        // Catavan: in the pause pre-edit the clips are locked: the razor splits the mark there
++        splitPauseZone(position);
++        return;
++    }
+     QMutexLocker lk(&m_metaMutex);
+     bool foundClip = false;
+     const auto selection = m_model->getCurrentSelection();
+@@ -2246,19 +2377,338 @@
      }
  }
  
@@ -1674,13 +2716,17 @@
 +    }
 +    Fun undo = []() { return true; };
 +    Fun redo = []() { return true; };
-+    int moved = TimelineFunctions::rippleDelete(m_model, sel, KdenliveSettings::autoRippleMarkers(), undo, redo);
++    bool syncLimited = false;
++    int moved = TimelineFunctions::rippleDelete(m_model, sel, KdenliveSettings::autoRippleMarkers(), undo, redo, &syncLimited);
 +    if (moved == INT_MIN) {
 +        undo();
 +        pCore->displayMessage(i18n("Cannot delete the selection"), ErrorMessage, 500);
 +        return true;
 +    }
 +    pCore->pushUndo(undo, redo, i18n("Ripple delete"));
++    if (syncLimited) {
++        pCore->displayMessage(i18nc("@info:status Catavan", "Ripple limited to keep the grouped clips in sync"), InformationMessage, 2000);
++    }
 +    return true;
 +}
 +
@@ -1704,6 +2750,7 @@
 +        }
 +    }
 +    m_model->requestItemDeletion(previewId, false);
++    clearDropPreviewTracks();
 +    Fun undo = []() { return true; };
 +    Fun redo = []() { return true; };
 +    const bool ripple = autoRippleActive();
@@ -1716,6 +2763,119 @@
 +    }
 +    pCore->pushUndo(undo, redo, i18n("Insert clip"));
 +    return id;
++}
++
++int TimelineController::insertDropPreview(int tid, int insertPos, int planFrame, const QString &binId, bool pushing)
++{
++    clearDropPreviewTracks();
++    const int streams = m_model->isTrack(tid) ? m_model->freeLayoutDropStreams(binId, tid) : -1;
++    if (streams <= 0) {
++        // Not a free layout drop of an audio/video clip: the usual preview
++        return insertClip(tid, insertPos, binId, false, true, false);
++    }
++    const int playtime = m_model->freeLayoutDropPlaytime(binId);
++    const int position = pushing ? m_model->freeLayoutPushPosition(tid, planFrame) : qMax(0, planFrame);
++    int insertTrackPos = 0;
++    const QList<int> plan = m_model->freeLayoutPlan(tid, position, playtime, streams, pushing, insertTrackPos);
++    // The tracks the drop would create, created now (outside the undo stack) so the preview shows them
++    Fun undo = []() { return true; };
++    Fun redo = []() { return true; };
++    const QList<int> tracks = m_model->freeLayoutAudioTracks(tid, position, playtime, streams, pushing, true, undo, redo);
++    m_dropPreviewUndo = undo;
++    for (int t : tracks) {
++        if (!plan.contains(t)) {
++            m_dropPreviewTracks << t;
++        }
++    }
++    if (!m_dropPreviewTracks.isEmpty()) {
++        Q_EMIT dropPreviewTracksChanged();
++    }
++    m_dropPreviewPlan = plan;
++    m_dropPreviewMissing = streams - int(plan.count());
++    m_dropPreviewVideoTrack = tid;
++    m_model->setForcedFreeLayoutTracks(tracks);
++    const int id = insertClip(tid, insertPos, binId, false, true, false);
++    m_model->setForcedFreeLayoutTracks({});
++    if (id == -1) {
++        clearDropPreviewTracks();
++        return -1;
++    }
++    m_dropPreviewId = id;
++    return id;
++}
++
++bool TimelineController::dropPreviewNeedsRebuild(int tid, int planFrame, bool pushing)
++{
++    if (m_dropPreviewVideoTrack == -1 || tid != m_dropPreviewVideoTrack || !m_model->isClip(m_dropPreviewId)) {
++        return false;
++    }
++    const int streams = m_dropPreviewMissing + int(m_dropPreviewPlan.count());
++    const int playtime = m_model->getClipPlaytime(m_dropPreviewId);
++    // The preview's own clips and tracks are not in the way
++    const std::unordered_set<int> ignored = m_model->getGroupElements(m_dropPreviewId);
++    const int position = pushing ? m_model->freeLayoutPushPosition(tid, planFrame, ignored) : qMax(0, planFrame);
++    int insertTrackPos = 0;
++    const QList<int> plan = m_model->freeLayoutPlan(tid, position, playtime, streams, pushing, insertTrackPos, ignored, m_dropPreviewTracks);
++    return plan != m_dropPreviewPlan;
++}
++
++void TimelineController::clearDropPreviewTracks()
++{
++    if (!m_dropPreviewTracks.isEmpty()) {
++        // Normally the preview was deleted first; remove what may be left on the tracks before removing them
++        for (int t : std::as_const(m_dropPreviewTracks)) {
++            if (!m_model->isTrack(t)) {
++                continue;
++            }
++            for (int cid : m_model->getItemsInRange(t, 0, -1, false)) {
++                if (m_model->isClip(cid)) {
++                    m_model->requestItemDeletion(cid, false);
++                }
++            }
++        }
++        m_dropPreviewUndo();
++    }
++    m_dropPreviewUndo = []() { return true; };
++    const bool hadTracks = !m_dropPreviewTracks.isEmpty();
++    m_dropPreviewTracks.clear();
++    if (hadTracks) {
++        Q_EMIT dropPreviewTracksChanged();
++    }
++    m_dropPreviewPlan.clear();
++    m_dropPreviewMissing = 0;
++    m_dropPreviewVideoTrack = -1;
++    m_dropPreviewId = -1;
++}
++
++bool TimelineController::isDropPreviewTrack(int tid) const
++{
++    return m_dropPreviewTracks.contains(tid);
++}
++
++QVariantList TimelineController::dropPreviewTrackIds() const
++{
++    QVariantList ids;
++    for (int t : m_dropPreviewTracks) {
++        ids << t;
++    }
++    return ids;
++}
++
++int TimelineController::freeLayoutDropTrack(const QString &binId, int tid) const
++{
++    if (!KdenliveSettings::freeTrackLayout() || !m_model->isTrack(tid) || !m_model->isAudioTrack(tid) || binId.contains(QLatin1Char(';'))) {
++        return tid;
++    }
++    // The video track above the audio block (positions grow upwards)
++    for (int pos = m_model->getTrackPosition(tid) + 1; pos < m_model->getTracksCount(); ++pos) {
++        const int t = m_model->getTrackIndexFromPosition(pos);
++        if (!m_model->isAudioTrack(t)) {
++            // Only an audio/video clip moves there (audio-only drops stay on the audio track)
++            return m_model->freeLayoutDropStreams(binId, t) > 0 ? t : tid;
++        }
++    }
++    // No video track above: as upstream
++    return tid;
 +}
 +
 +int TimelineController::rippleTrimPreview(int clipId, int size, bool right)
@@ -1751,8 +2911,12 @@
 +    m_rippleTrimClip = -1;
 +    Fun undo = []() { return true; };
 +    Fun redo = []() { return true; };
-+    if (TimelineFunctions::rippleResize(m_model, clipId, finalSize, right, KdenliveSettings::autoRippleMarkers(), undo, redo)) {
++    bool syncLimited = false;
++    if (TimelineFunctions::rippleResize(m_model, clipId, finalSize, right, KdenliveSettings::autoRippleMarkers(), undo, redo, &syncLimited)) {
 +        pCore->pushUndo(undo, redo, i18n("Ripple trim"));
++        if (syncLimited) {
++            pCore->displayMessage(i18nc("@info:status Catavan", "Ripple limited to keep the grouped clips in sync"), InformationMessage, 2000);
++        }
 +    } else {
 +        undo();
 +        pCore->displayMessage(i18n("Cannot resize the clip"), ErrorMessage, 500);
@@ -1761,12 +2925,29 @@
 +
 +void TimelineController::restoreItemsData(const QVariantList &data, bool right)
 +{
-+    for (int i = 0; i + 2 < data.size(); i += 3) {
-+        int id = data.at(i).toInt();
-+        int duration = data.at(i + 2).toInt();
-+        if (m_model->isItem(id) && m_model->getItemPlaytime(id) != duration) {
-+            m_model->requestItemResize(id, duration, right, false, -1, true);
++    QVector<int> tracks;
++    // Catavan: two grouped clips that crossfade limit each other (a clip is never left covered by the clip it crossfades
++    // with), so the order matters: the passes go on while they bring clips back
++    bool progress = true;
++    while (progress) {
++        progress = false;
++        for (int i = 0; i + 2 < data.size(); i += 3) {
++            int id = data.at(i).toInt();
++            int duration = data.at(i + 2).toInt();
++            if (m_model->isItem(id) && m_model->getItemPlaytime(id) != duration) {
++                const int before = m_model->getItemPlaytime(id);
++                m_model->requestItemResize(id, duration, right, false, -1, true);
++                progress = progress || m_model->getItemPlaytime(id) != before;
++                int tid = m_model->getItemTrackId(id);
++                if (m_model->isTrack(tid) && !tracks.contains(tid)) {
++                    tracks << tid;
++                }
++            }
 +        }
++    }
++    // The transitions of the mixes come back with their clips
++    for (int tid : std::as_const(tracks)) {
++        m_model->getTrackById_const(tid)->syncronizeMixes(false);
 +    }
 +}
 +
@@ -1777,8 +2958,12 @@
 +    }
 +    Fun undo = []() { return true; };
 +    Fun redo = []() { return true; };
-+    if (TimelineFunctions::rippleResize(m_model, clipId, size, right, KdenliveSettings::autoRippleMarkers(), undo, redo)) {
++    bool syncLimited = false;
++    if (TimelineFunctions::rippleResize(m_model, clipId, size, right, KdenliveSettings::autoRippleMarkers(), undo, redo, &syncLimited)) {
 +        pCore->pushUndo(undo, redo, i18n("Ripple trim"));
++        if (syncLimited) {
++            pCore->displayMessage(i18nc("@info:status Catavan", "Ripple limited to keep the grouped clips in sync"), InformationMessage, 2000);
++        }
 +    } else {
 +        undo();
 +        pCore->displayMessage(i18n("Cannot resize the clip"), ErrorMessage, 500);
@@ -1788,6 +2973,11 @@
 +void TimelineController::splitClipsAtCursor()
 +{
 +    const int position = pCore->getMonitorPosition();
++    if (pauseMode()) {
++        // Catavan: in the pause pre-edit the clips are locked: S splits the mark under the cursor
++        splitPauseZone(position);
++        return;
++    }
 +    const auto selection = m_model->getCurrentSelection();
 +    bool hasSelectedClip = false;
 +    {
@@ -1816,7 +3006,13 @@
  void TimelineController::cutAllClipsUnderCursor(int position)
  {
      if (position == -1) {
-@@ -2255,10 +2489,10 @@
+         position = pCore->getMonitorPosition();
+     }
++    if (pauseMode()) {
++        splitPauseZone(position);
++        return;
++    }
+     QMutexLocker lk(&m_metaMutex);
      TimelineFunctions::requestClipCutAll(m_model, position);
  }
  
@@ -1829,7 +3025,7 @@
      int itemId = spacerOp.first;
      return itemId;
  }
-@@ -2278,6 +2512,31 @@
+@@ -2278,6 +2728,31 @@
      m_model->getGuideModel()->moveMarkersWithoutUndo(ids, offset);
  }
  
@@ -1861,7 +3057,7 @@
  QVector<int> TimelineController::spacerSelection(int startFrame)
  {
      return m_model->getGuideModel()->getMarkersIdInRange(startFrame, -1);
-@@ -2299,7 +2558,8 @@
+@@ -2299,7 +2774,8 @@
          // Move guides back to original position
          m_model->getGuideModel()->moveMarkersWithoutUndo(selectedGuides, startPosition - endPosition, false);
      }
@@ -1871,7 +3067,7 @@
      return result;
  }
  
-@@ -2637,6 +2897,37 @@
+@@ -2637,6 +3113,100 @@
      pCore->monitorManager()->projectMonitor()->slotTrimmingPos(pos + 1, delta, right ? mainClip->getIn() : pos, right ? pos : mainClip->getOut());
  }
  
@@ -1906,10 +3102,126 @@
 +    pCore->monitorManager()->projectMonitor()->hideEdgeFrame();
 +}
 +
++void TimelineController::showDragFrame(int clipId, int position)
++{
++    if (!KdenliveSettings::trimEdgePreview() || !m_model->isClip(clipId)) {
++        return;
++    }
++    Monitor *monitor = pCore->monitorManager()->projectMonitor();
++    if (monitor->isPlaying()) {
++        hideDragFrame();
++        return;
++    }
++    const int playhead = pCore->getMonitorPosition();
++    // The clips of the group move with it; a fake move has not moved them yet
++    const int delta = position - m_model->getClipPosition(clipId);
++    std::unordered_set<int> items = m_model->getGroupElements(clipId);
++    items.insert(clipId);
++    int shownClip = -1;
++    int shownRow = -1;
++    int shownOffset = 0;
++    for (int id : items) {
++        if (!m_model->isClip(id)) {
++            continue;
++        }
++        const int tid = m_model->getClipTrackId(id);
++        if (tid < 0 || m_model->isAudioTrack(tid)) {
++            continue;
++        }
++        std::shared_ptr<ClipModel> clip = m_model->getClipPtr(id);
++        if (clip->isAudioOnly() || clip->clipState() == PlaylistState::AudioOnly) {
++            continue;
++        }
++        const int start = m_model->getClipPosition(id) + delta;
++        if (playhead < start || playhead >= start + m_model->getClipPlaytime(id)) {
++            continue;
++        }
++        // The highest track is the one seen
++        const int row = m_model->getTrackPosition(tid);
++        if (row > shownRow) {
++            shownClip = id;
++            shownRow = row;
++            shownOffset = playhead - start;
++        }
++    }
++    if (shownClip == -1) {
++        hideDragFrame();
++        return;
++    }
++    std::shared_ptr<ClipModel> clip = m_model->getClipPtr(shownClip);
++    // Source frame, as computed for the clip thumbnails
++    const int pos = clip->getIn() + shownOffset;
++    const double speed = clip->getSpeed();
++    const int frame = speed >= 0 ? qRound(pos * speed) : qRound((clip->getMaxDuration() - pos) * -speed - 1);
++    monitor->showEdgeFrame(clip->binId(), qMax(0, frame));
++    m_dragFrameShown = true;
++}
++
++void TimelineController::hideDragFrame()
++{
++    if (m_dragFrameShown) {
++        m_dragFrameShown = false;
++        pCore->monitorManager()->projectMonitor()->hideEdgeFrame();
++    }
++}
++
  bool TimelineController::slipProcessSelection(int mainClipId, bool addToSelection)
  {
      std::unordered_set<int> sel = m_model->getCurrentSelection();
-@@ -3239,7 +3530,7 @@
+@@ -3208,6 +3778,52 @@
+     }
+ }
+ 
++void TimelineController::speedRampItem(int clipId)
++{
++    if (clipId == -1) {
++        clipId = getMainSelectedClip();
++    }
++    if (clipId == -1 || !m_model->isClip(clipId)) {
++        pCore->displayMessage(i18n("No item to edit"), ErrorMessage, 500);
++        return;
++    }
++    const ClipType::ProducerType type = m_model->m_allClips[clipId]->clipType();
++    if (type == ClipType::Color || type == ClipType::Image || type == ClipType::Text || type == ClipType::TextTemplate || type == ClipType::QText) {
++        pCore->displayMessage(i18n("A speed ramp needs a video or audio clip"), ErrorMessage, 1000);
++        return;
++    }
++    if (!qFuzzyCompare(1., m_model->m_allClips[clipId]->getSpeed())) {
++        pCore->displayMessage(i18n("Set the clip speed back to 100% before adding a speed ramp"), ErrorMessage, 2000);
++        return;
++    }
++    auto [start, end, pitch] = TimelineFunctions::speedRampOf(m_model, clipId);
++    const bool hasRamp = start > 0.;
++    if (!hasRamp) {
++        start = 1.;
++        end = 0.5;
++        // WSOLA: the algorithm Catavan prefers for speech
++        pitch = 2;
++    }
++    const double content = TimelineFunctions::speedRampContent(m_model, clipId).second;
++    if (content < 1.) {
++        pCore->displayMessage(i18n("The time remap of this clip plays backwards: remove it before adding a speed ramp"), ErrorMessage, 2000);
++        return;
++    }
++    QPointer<SpeedRampDialog> d = new SpeedRampDialog(QApplication::activeWindow(), content, start, end, pitch, KdenliveSettings::autoRipple(), hasRamp);
++    if (d->exec() == QDialog::Accepted && d) {
++        if (d->removeRamp()) {
++            m_model->requestClipTimeRemap(clipId, false);
++        } else {
++            QString error;
++            if (!TimelineFunctions::requestSpeedRamp(m_model, clipId, d->startSpeed(), d->endSpeed(), d->pitchMode(), d->ripple(), &error)) {
++                pCore->displayMessage(error, ErrorMessage, 3000);
++            }
++        }
++        updateClipActions();
++    }
++    delete d;
++}
++
+ void TimelineController::changeItemSpeed(int clipId, double speed)
+ {
+     Fun undo = []() { return true; };
+@@ -3239,7 +3855,7 @@
      }
  
      bool isSingleOrPartnerClip = false;
@@ -1918,7 +3230,7 @@
      int duration = 0;
      if (sel.size() > 2) {
          speed = 100.;
-@@ -3258,7 +3549,7 @@
+@@ -3258,7 +3874,7 @@
          }
          if (isSingleOrPartnerClip) {
              duration = m_model->getItemPlaytime(mainClipId);
@@ -1927,7 +3239,7 @@
              // single or partner clip selected and speed is provided by argument, if not provided get it from mainClip
              if (!qFuzzyCompare(speed, -1)) {
                  qDebug() << "Requesting speed " << speed << " for clip " << mainClipId;
-@@ -3283,7 +3574,7 @@
+@@ -3283,7 +3899,7 @@
      double firstSpeed = 0.;
      int firstOriginalDuration = 0;
      int firstDuration = 0;
@@ -1936,7 +3248,7 @@
      bool isCommonSpeed = true;
      bool isCommonPitchCompensate = true;
      bool isCommonOriginalDuration = true;
-@@ -3291,7 +3582,7 @@
+@@ -3291,7 +3907,7 @@
      for (int cid : sel) {
          double clipDuration = m_model->getItemPlaytime(cid);
          double clipSpeed = 100. * m_model->getClipSpeed(cid);
@@ -1945,7 +3257,870 @@
          int clipOriginalDuration = int(clipDuration * qAbs(clipSpeed) / 100.0);
          if (!haveFirstClipStats) {
              firstSpeed = clipSpeed;
-@@ -4805,7 +5096,36 @@
+@@ -3462,6 +4078,862 @@
+     }
+ }
+ 
++void TimelineController::setAiZones(const QVariantList &zones)
++{
++    if (zones != m_aiZones) {
++        m_aiZones = zones;
++        Q_EMIT aiZonesChanged();
++    }
++    if (!m_aiSelection.isEmpty() && std::none_of(zones.cbegin(), zones.cend(), [this](const QVariant &z) {
++            return z.toMap().value(QStringLiteral("id")).toString() == m_aiSelection;
++        })) {
++        m_aiSelection.clear();
++        Q_EMIT aiSelectionChanged();
++    }
++}
++
++void TimelineController::selectAiSuggestion(const QString &id)
++{
++    m_selectingAi = true;
++    if (!id.isEmpty()) {
++        m_model->requestClearSelection();
++    }
++    m_selectingAi = false;
++    if (id != m_aiSelection) {
++        m_aiSelection = id;
++        Q_EMIT aiSelectionChanged();
++    }
++}
++
++bool TimelineController::hasClipAt(int trackId, int frame) const
++{
++    return m_model->isTrack(trackId) && m_model->getClipByPosition(trackId, frame) > -1;
++}
++
++double TimelineController::volumeCurveHeight(double db) const
++{
++    if (db <= TimelineFunctions::volumeCurveMinDb) {
++        return 0.;
++    }
++    if (db >= 0.) {
++        return qBound(0.5, 0.5 + 0.5 * db / TimelineFunctions::volumeCurveMaxDb, 1.);
++    }
++    return qBound(0., 0.5 * qSqrt(qPow(10., db / 20.)), 0.5);
++}
++
++double TimelineController::volumeCurveDb(double height) const
++{
++    height = qBound(0., height, 1.);
++    if (height >= 0.5) {
++        return (height - 0.5) * 2. * TimelineFunctions::volumeCurveMaxDb;
++    }
++    const double amplitude = qPow(height * 2., 2.);
++    if (amplitude <= 0.) {
++        return TimelineFunctions::volumeCurveMinDb;
++    }
++    return qMax(TimelineFunctions::volumeCurveMinDb, 20. * std::log10(amplitude));
++}
++
++QVariantList TimelineController::volumeCurvePoints(int tid) const
++{
++    QVariantList result;
++    if (!m_model->isTrack(tid)) {
++        return result;
++    }
++    const auto points = TimelineFunctions::volumeCurvePoints(shownVolumeCurve(tid));
++    for (const auto &point : points) {
++        result.append(QVariantMap{{QStringLiteral("frame"), point.frame},
++                                  {QStringLiteral("db"), point.db},
++                                  {QStringLiteral("height"), volumeCurveHeight(point.db)},
++                                  {QStringLiteral("type"), point.type}});
++    }
++    return result;
++}
++
++QVariantList TimelineController::volumeCurveSamples(int tid, double from, double to, int count) const
++{
++    QVariantList result;
++    if (!m_model->isTrack(tid) || count < 1) {
++        return result;
++    }
++    const auto values = TimelineFunctions::volumeCurveValues(shownVolumeCurve(tid), from, to, count);
++    result.reserve(values.count());
++    for (double db : values) {
++        result.append(volumeCurveHeight(db));
++    }
++    return result;
++}
++
++double TimelineController::volumeCurveHeightAt(int tid, int frame) const
++{
++    if (!m_model->isTrack(tid)) {
++        return volumeCurveHeight(0.);
++    }
++    return volumeCurveHeight(TimelineFunctions::volumeCurveValue(shownVolumeCurve(tid), frame));
++}
++
++QString TimelineController::shownVolumeCurve(int tid) const
++{
++    auto preview = m_volumeCurvePreview.constFind(tid);
++    return preview != m_volumeCurvePreview.constEnd() ? preview.value() : m_model->getTrackById_const(tid)->volumeCurve();
++}
++
++void TimelineController::previewVolumeCurves()
++{
++    QHash<int, QString> preview;
++    if (KdenliveSettings::volumeCurves() && KdenliveSettings::volumeCurvesFollowClips() && m_model->catavanClipPlacesValid) {
++        bool curves = false;
++        for (int tid : m_model->getAllTracksIds()) {
++            if (m_model->isAudioTrack(tid) && !m_model->getTrackById_const(tid)->volumeCurve().isEmpty()) {
++                curves = true;
++                break;
++            }
++        }
++        if (curves) {
++            preview = TimelineFunctions::volumeCurvesFollowed(m_model, m_model->catavanClipPlaces, TimelineFunctions::clipPlaces(m_model, true));
++        }
++    }
++    setVolumeCurvePreview(preview);
++}
++
++void TimelineController::clearVolumeCurvePreview()
++{
++    setVolumeCurvePreview({});
++}
++
++void TimelineController::setVolumeCurvePreview(const QHash<int, QString> &preview)
++{
++    QList<int> changed;
++    for (auto it = preview.constBegin(); it != preview.constEnd(); ++it) {
++        if (m_volumeCurvePreview.value(it.key()) != it.value()) {
++            changed << it.key();
++        }
++    }
++    for (auto it = m_volumeCurvePreview.constBegin(); it != m_volumeCurvePreview.constEnd(); ++it) {
++        if (!preview.contains(it.key())) {
++            changed << it.key();
++        }
++    }
++    m_volumeCurvePreview = preview;
++    for (int tid : std::as_const(changed)) {
++        Q_EMIT volumeCurvePreviewChanged(tid, preview.contains(tid));
++    }
++}
++
++void TimelineController::setVolumeCurvePoints(int tid, const QVector<TimelineFunctions::VolumeCurvePoint> &points, const QString &text)
++{
++    Fun undo = []() { return true; };
++    Fun redo = []() { return true; };
++    if (TimelineFunctions::setVolumeCurve(m_model, tid, TimelineFunctions::volumeCurveAnim(points), undo, redo)) {
++        pCore->pushUndo(undo, redo, text);
++    }
++}
++
++int TimelineController::addVolumeCurvePoint(int tid, int frame)
++{
++    if (!m_model->isTrack(tid) || !m_model->isAudioTrack(tid)) {
++        return -1;
++    }
++    frame = qMax(0, frame);
++    const QString anim = m_model->getTrackById_const(tid)->volumeCurve();
++    auto points = TimelineFunctions::volumeCurvePoints(anim);
++    const double db = TimelineFunctions::volumeCurveValue(anim, frame);
++    int index = 0;
++    while (index < points.count() && points.at(index).frame < frame) {
++        ++index;
++    }
++    if (index < points.count() && points.at(index).frame == frame) {
++        return index;
++    }
++    // The new point keeps the type of the segment it splits; the first point of a curve gets the default type
++    const int type = index > 0 ? points.at(index - 1).type : TimelineFunctions::volumeCurveDefaultType;
++    points.insert(index, {frame, db, type});
++    setVolumeCurvePoints(tid, points, i18n("Add volume point"));
++    return index;
++}
++
++void TimelineController::beginVolumeCurveDrag(int tid)
++{
++    if (m_model->isTrack(tid)) {
++        m_volumeCurveDragStart.insert(tid, m_model->getTrackById_const(tid)->volumeCurve());
++    }
++}
++
++int TimelineController::dragVolumeCurvePoint(int tid, int index, int frame, double height)
++{
++    if (!m_model->isTrack(tid)) {
++        return frame;
++    }
++    auto points = TimelineFunctions::volumeCurvePoints(m_model->getTrackById_const(tid)->volumeCurve());
++    if (index < 0 || index >= points.count()) {
++        return frame;
++    }
++    const int minFrame = index > 0 ? points.at(index - 1).frame + 1 : 0;
++    const int maxFrame = index < points.count() - 1 ? points.at(index + 1).frame - 1 : INT_MAX;
++    frame = qBound(minFrame, frame, maxFrame);
++    points[index].frame = frame;
++    points[index].db = volumeCurveDb(height);
++    Fun undo = []() { return true; };
++    Fun redo = []() { return true; };
++    TimelineFunctions::setVolumeCurve(m_model, tid, TimelineFunctions::volumeCurveAnim(points), undo, redo);
++    return frame;
++}
++
++bool TimelineController::dragVolumeCurveLevel(int tid, double height)
++{
++    if (!m_model->isTrack(tid) || !m_model->isAudioTrack(tid)) {
++        return false;
++    }
++    auto points = TimelineFunctions::volumeCurvePoints(m_model->getTrackById_const(tid)->volumeCurve());
++    if (points.count() > 1) {
++        return false;
++    }
++    if (points.isEmpty()) {
++        points.append({0, 0., TimelineFunctions::volumeCurveDefaultType});
++    }
++    points[0].db = volumeCurveDb(height);
++    Fun undo = []() { return true; };
++    Fun redo = []() { return true; };
++    return TimelineFunctions::setVolumeCurve(m_model, tid, TimelineFunctions::volumeCurveAnim(points), undo, redo);
++}
++
++void TimelineController::endVolumeCurveDrag(int tid)
++{
++    if (!m_volumeCurveDragStart.contains(tid) || !m_model->isTrack(tid)) {
++        return;
++    }
++    const QString previous = m_volumeCurveDragStart.take(tid);
++    const QString current = m_model->getTrackById_const(tid)->volumeCurve();
++    if (previous == current) {
++        return;
++    }
++    Fun undo = []() { return true; };
++    Fun redo = []() { return true; };
++    if (previous.isEmpty()) {
++        // The live drag created the curve without undo: take it out and create it again with undo
++        Fun dropUndo = []() { return true; };
++        Fun dropRedo = []() { return true; };
++        TimelineFunctions::setVolumeCurve(m_model, tid, QString(), dropUndo, dropRedo);
++        if (TimelineFunctions::setVolumeCurve(m_model, tid, current, undo, redo)) {
++            pCore->pushUndo(undo, redo, i18n("Change volume curve"));
++        }
++        return;
++    }
++    if (TimelineFunctions::setVolumeCurve(m_model, tid, current, undo, redo, previous)) {
++        pCore->pushUndo(undo, redo, i18n("Move volume point"));
++    }
++}
++
++QString TimelineController::volumeCurveText(double db) const
++{
++    if (db <= TimelineFunctions::volumeCurveMinDb + 0.05) {
++        return i18n("-inf dB");
++    }
++    return i18n("%1 dB", QLocale().toString(db, 'f', 1));
++}
++
++void TimelineController::showVolumeCurveMenu(int tid, int index, int frame)
++{
++    if (!m_model->isTrack(tid)) {
++        return;
++    }
++    auto points = TimelineFunctions::volumeCurvePoints(m_model->getTrackById_const(tid)->volumeCurve());
++    QMenu menu(qApp->activeWindow());
++    if (index >= 0 && index < points.count()) {
++        // The type of a point is the shape of the line that leaves it, up to the next point
++        QMenu *types = menu.addMenu(i18n("Curve to the Next Point"));
++        const QList<std::pair<int, QString>> typeList = {
++            {TimelineFunctions::volumeCurveDefaultType, i18n("Smooth (Default)")},
++            {mlt_keyframe_linear, i18n("Linear")},
++            {mlt_keyframe_cubic_out, i18n("Fast")},
++            {mlt_keyframe_cubic_in, i18n("Slow")},
++            {mlt_keyframe_discrete, i18n("Hold")},
++        };
++        for (const auto &type : typeList) {
++            QAction *action = types->addAction(type.second);
++            action->setCheckable(true);
++            action->setChecked(points.at(index).type == type.first);
++            const int value = type.first;
++            connect(action, &QAction::triggered, this, [this, tid, index, value]() {
++                auto current = TimelineFunctions::volumeCurvePoints(m_model->getTrackById_const(tid)->volumeCurve());
++                if (index < current.count()) {
++                    current[index].type = value;
++                    setVolumeCurvePoints(tid, current, i18n("Change volume curve"));
++                }
++            });
++        }
++        connect(menu.addAction(i18n("Set to 0 dB")), &QAction::triggered, this, [this, tid, index]() {
++            auto current = TimelineFunctions::volumeCurvePoints(m_model->getTrackById_const(tid)->volumeCurve());
++            if (index < current.count()) {
++                current[index].db = 0.;
++                setVolumeCurvePoints(tid, current, i18n("Change volume curve"));
++            }
++        });
++        connect(menu.addAction(QIcon::fromTheme(QStringLiteral("edit-delete")), i18n("Delete Point")), &QAction::triggered, this, [this, tid, index]() {
++            auto current = TimelineFunctions::volumeCurvePoints(m_model->getTrackById_const(tid)->volumeCurve());
++            if (index < current.count()) {
++                current.removeAt(index);
++                setVolumeCurvePoints(tid, current, i18n("Delete volume point"));
++            }
++        });
++    } else {
++        connect(menu.addAction(i18n("Add Point")), &QAction::triggered, this, [this, tid, frame]() { addVolumeCurvePoint(tid, frame); });
++    }
++    if (!points.isEmpty()) {
++        menu.addSeparator();
++        connect(menu.addAction(i18n("Remove Volume Curve")), &QAction::triggered, this,
++                [this, tid]() { setVolumeCurvePoints(tid, {}, i18n("Remove volume curve")); });
++    }
++    menu.exec(QCursor::pos());
++}
++
++bool TimelineController::pauseMode() const
++{
++    return m_model->isEditFrozen();
++}
++
++void TimelineController::setPauseMode(bool on)
++{
++    if (on == pauseMode()) {
++        return;
++    }
++    if (on) {
++        m_pauseHideStates.clear();
++        for (int tid : m_model->getAllTracksIds()) {
++            m_pauseHideStates.insert(tid, m_model->getTrackProperty(tid, QStringLiteral("hide")).toString());
++        }
++        m_model->requestClearSelection();
++        m_model->setEditFrozen(true);
++    } else {
++        m_model->setEditFrozen(false);
++        // Tracks muted or hidden during the pre-edit come back as they were.
++        bool changed = false;
++        for (auto it = m_pauseHideStates.cbegin(); it != m_pauseHideStates.cend(); ++it) {
++            if (m_model->isTrack(it.key()) && m_model->getTrackProperty(it.key(), QStringLiteral("hide")).toString() != it.value()) {
++                m_model->setTrackProperty(it.key(), QStringLiteral("hide"), it.value());
++                changed = true;
++            }
++        }
++        if (changed) {
++            m_model->updateDuration();
++        }
++        m_pauseHideStates.clear();
++        m_pauseSelection.clear();
++        Q_EMIT pauseSelectionChanged();
++    }
++    Q_EMIT pauseModeChanged();
++}
++
++void TimelineController::goToPauseMark(int direction, bool retakesOnly)
++{
++    QList<CatavanPauses::TimelineMark> marks = CatavanPauses::timelineMarks();
++    if (retakesOnly) {
++        marks.removeIf([](const CatavanPauses::TimelineMark &m) { return m.type != CatavanPauses::PauseRetake; });
++    }
++    if (marks.isEmpty()) {
++        pCore->displayMessage(retakesOnly ? i18n("No retake marked on the timeline") : i18n("No mark on the timeline"), InformationMessage);
++        return;
++    }
++    // From the selected mark when there is one (the playhead stands before it), else from the playhead.
++    int target = -1;
++    int current = -1;
++    if (!m_pauseSelection.isEmpty()) {
++        for (int i = 0; i < marks.size(); ++i) {
++            if (marks.at(i).keys.contains(m_pauseSelection.first())) {
++                current = i;
++                break;
++            }
++        }
++    }
++    if (current >= 0) {
++        target = current + (direction < 0 ? -1 : 1);
++    } else {
++        const int position = pCore->getMonitorPosition();
++        if (direction < 0) {
++            for (int i = int(marks.size()) - 1; i >= 0; --i) {
++                if (marks.at(i).start < position) {
++                    target = i;
++                    break;
++                }
++            }
++        } else {
++            for (int i = 0; i < marks.size(); ++i) {
++                if (marks.at(i).start > position) {
++                    target = i;
++                    break;
++                }
++            }
++        }
++    }
++    if (target < 0 || target >= marks.size()) {
++        if (retakesOnly) {
++            pCore->displayMessage(direction < 0 ? i18n("This is the first retake") : i18n("This is the last retake"), InformationMessage);
++        } else {
++            pCore->displayMessage(direction < 0 ? i18n("This is the first mark") : i18n("This is the last mark"), InformationMessage);
++        }
++        return;
++    }
++    showPauseMark(marks.at(target).start, marks.at(target).keys, marks.at(target).comment, target + 1, int(marks.size()), retakesOnly);
++}
++
++void TimelineController::showPauseMark(int start, const QStringList &keys, const QString &comment, int number, int count, bool retakes)
++{
++    m_pauseSelection = keys;
++    Q_EMIT pauseSelectionChanged();
++    setPosition(std::max(0, start - int(std::lround(pCore->getCurrentFps()))));
++    if (retakes) {
++        pCore->displayMessage(i18n("Retake %1 of %2: %3. Space plays it, Delete keeps that part.", number, count, comment), InformationMessage, 8000);
++    } else {
++        pCore->displayMessage(i18n("Mark %1 of %2: %3. Space plays it, Delete keeps that part.", number, count, comment), InformationMessage, 8000);
++    }
++}
++
++void TimelineController::goToPauseMarkAt(int frame)
++{
++    const QList<CatavanPauses::TimelineMark> marks = CatavanPauses::timelineMarks();
++    // The overview map is small: take the closest mark within a few pixels' worth of frames, retakes first.
++    const int reach = std::max(1, m_model->duration() / 200);
++    int best = -1;
++    int bestDistance = reach + 1;
++    bool bestRetake = false;
++    for (int i = 0; i < marks.size(); ++i) {
++        const auto &m = marks.at(i);
++        const int distance = frame < m.start ? m.start - frame : frame >= m.end ? frame - m.end + 1 : 0;
++        if (distance > reach) {
++            continue;
++        }
++        const bool retake = m.type == CatavanPauses::PauseRetake;
++        if (best < 0 || (retake && !bestRetake) || (retake == bestRetake && distance < bestDistance)) {
++            best = i;
++            bestDistance = distance;
++            bestRetake = retake;
++        }
++    }
++    if (best < 0) {
++        setPosition(std::max(0, frame));
++        return;
++    }
++    if (bestRetake) {
++        int number = 0;
++        int count = 0;
++        for (int i = 0; i < marks.size(); ++i) {
++            if (marks.at(i).type == CatavanPauses::PauseRetake) {
++                ++count;
++                if (i == best) {
++                    number = count;
++                }
++            }
++        }
++        showPauseMark(marks.at(best).start, marks.at(best).keys, marks.at(best).comment, number, count, true);
++    } else {
++        showPauseMark(marks.at(best).start, marks.at(best).keys, marks.at(best).comment, best + 1, int(marks.size()), false);
++    }
++}
++
++namespace {
++// The pieces of one media on a track, in timeline order.
++using MediaPiece = TimelineController::PauseMediaPiece;
++std::vector<MediaPiece> findMediaPieces(const std::shared_ptr<TimelineItemModel> &model, int clipId)
++{
++    std::vector<MediaPiece> pieces;
++    if (!model || !model->isClip(clipId)) {
++        return pieces;
++    }
++    const int trackId = model->getClipTrackId(clipId);
++    if (trackId < 0) {
++        return pieces;
++    }
++    const QString binId = model->getClipBinId(clipId);
++    for (int cid : model->getItemsInRange(trackId, 0, -1, false)) {
++        if (!model->isClip(cid) || model->getClipBinId(cid) != binId) {
++            continue;
++        }
++        const double speed = model->getClipSpeed(cid);
++        if (speed <= 0) {
++            continue;
++        }
++        pieces.push_back({model->getClipPosition(cid), model->getClipPlaytime(cid), model->getClipIn(cid), speed});
++    }
++    std::sort(pieces.begin(), pieces.end(), [](const MediaPiece &a, const MediaPiece &b) { return a.position < b.position; });
++    return pieces;
++}
++}
++
++void TimelineController::setPauseDragging(bool dragging)
++{
++    m_pauseDragging = dragging;
++    m_pausePiecesCache.clear();
++}
++
++std::vector<TimelineController::PauseMediaPiece> TimelineController::mediaPieces(int clipId) const
++{
++    if (!m_pauseDragging || !m_model || !m_model->isClip(clipId)) {
++        return findMediaPieces(m_model, clipId);
++    }
++    const QString key = QStringLiteral("%1:%2").arg(m_model->getClipTrackId(clipId)).arg(m_model->getClipBinId(clipId));
++    auto found = m_pausePiecesCache.constFind(key);
++    if (found != m_pausePiecesCache.constEnd()) {
++        return found.value();
++    }
++    const auto pieces = findMediaPieces(m_model, clipId);
++    m_pausePiecesCache.insert(key, pieces);
++    return pieces;
++}
++
++QVariantList TimelineController::pauseMarkSpan(int clipId, int sourceStart, int sourceEnd) const
++{
++    int first = -1;
++    int last = -1;
++    for (const auto &p : mediaPieces(clipId)) {
++        // Source frames to timeline frames, as Clip.qml and CatavanPauses::timelineMarks do.
++        const int a = std::max(p.position, p.position + int(std::lround(sourceStart / p.speed)) - p.in);
++        const int b = std::min(p.position + p.playtime, p.position + int(std::lround(sourceEnd / p.speed)) - p.in);
++        if (b <= a) {
++            continue;
++        }
++        if (first < 0) {
++            first = a;
++        }
++        last = std::max(last, b);
++    }
++    if (first < 0) {
++        return {};
++    }
++    return {first, last};
++}
++
++int TimelineController::pauseSourceFrame(int clipId, int timelineFrame, bool isEnd) const
++{
++    const auto pieces = mediaPieces(clipId);
++    if (pieces.empty()) {
++        return -1;
++    }
++    // An exclusive end is the frame after the last one kept: look at that last frame.
++    const int frame = isEnd ? timelineFrame - 1 : timelineFrame;
++    const MediaPiece *best = nullptr;
++    int bestDistance = INT_MAX;
++    int clamped = frame;
++    for (const auto &p : pieces) {
++        const int lastFrame = p.position + p.playtime - 1;
++        const int c = std::clamp(frame, p.position, std::max(p.position, lastFrame));
++        const int distance = std::abs(frame - c);
++        if (distance < bestDistance) {
++            best = &p;
++            bestDistance = distance;
++            clamped = c;
++        }
++    }
++    const int source = int(std::lround((best->in + clamped - best->position) * best->speed));
++    return isEnd ? source + 1 : source;
++}
++
++QVariantList TimelineController::pauseOverview() const
++{
++    QVariantList list;
++    if (!m_model || !pauseMode()) {
++        return list;
++    }
++    for (const auto &m : CatavanPauses::timelineMarks()) {
++        bool selected = false;
++        for (const QString &k : m.keys) {
++            selected = selected || m_pauseSelection.contains(k);
++        }
++        list.append(QVariant(QVariantList{m.start, m.end, m.type == CatavanPauses::PauseRetake ? 1 : 0, selected ? 1 : 0, m.comment, m.type}));
++    }
++    list.append(m_model->duration());
++    return list;
++}
++
++void TimelineController::selectPauseMark(int clipId, int frame, bool add)
++{
++    if (!m_model->isClip(clipId)) {
++        return;
++    }
++    const QString key = QStringLiteral("%1:%2").arg(m_model->getClipBinId(clipId)).arg(frame);
++    if (add) {
++        if (!m_pauseSelection.removeOne(key)) {
++            m_pauseSelection << key;
++        }
++    } else {
++        m_pauseSelection = {key};
++    }
++    Q_EMIT pauseSelectionChanged();
++}
++
++void TimelineController::setMarkerPreview(int binId, int frame, int newFrame, int newDuration)
++{
++    m_markerPreview = {binId, frame, newFrame, newDuration};
++    Q_EMIT markerPreviewChanged();
++}
++
++void TimelineController::clearMarkerPreview()
++{
++    if (!m_markerPreview.isEmpty()) {
++        m_markerPreview.clear();
++        Q_EMIT markerPreviewChanged();
++    }
++}
++
++void TimelineController::addManualPauseMark(int startFrame, int endFrame)
++{
++    if (!pauseMode()) {
++        return;
++    }
++    const QStringList keys = CatavanPauses::addManualMark(std::min(startFrame, endFrame), std::max(startFrame, endFrame));
++    if (!keys.isEmpty()) {
++        m_pauseSelection = keys;
++        Q_EMIT pauseSelectionChanged();
++    }
++}
++
++namespace {
++/** The pause zone starting at a timeline frame. */
++std::optional<CatavanPauses::TimelineMark> pauseZoneAt(int start)
++{
++    for (const auto &m : CatavanPauses::timelineMarks()) {
++        if (m.start == start) {
++            return m;
++        }
++    }
++    return std::nullopt;
++}
++}
++
++void TimelineController::selectPauseZone(int start, bool add)
++{
++    const auto zone = pauseZoneAt(start);
++    if (!zone) {
++        return;
++    }
++    bool selected = false;
++    for (const QString &k : zone->keys) {
++        selected = selected || m_pauseSelection.contains(k);
++    }
++    if (!add) {
++        m_pauseSelection = zone->keys;
++    } else if (selected) {
++        for (const QString &k : zone->keys) {
++            m_pauseSelection.removeAll(k);
++        }
++    } else {
++        m_pauseSelection << zone->keys;
++    }
++    Q_EMIT pauseSelectionChanged();
++}
++
++void TimelineController::resizePauseZone(int start, int newStart, int newEnd)
++{
++    const auto zone = pauseZoneAt(start);
++    if (!pauseMode() || !zone || newEnd <= newStart) {
++        return;
++    }
++    if (newStart == zone->start && newEnd == zone->end) {
++        return;
++    }
++    const QStringList keys = CatavanPauses::setZone(zone->keys, newStart, newEnd, zone->type, zone->comment);
++    m_pauseSelection = keys;
++    Q_EMIT pauseSelectionChanged();
++}
++
++void TimelineController::splitPauseZone(int position)
++{
++    if (!CatavanPauses::splitZone(m_model, position)) {
++        pCore->displayMessage(i18n("No mark under the cursor to split"), InformationMessage, 3000);
++        return;
++    }
++    m_pauseSelection.clear();
++    Q_EMIT pauseSelectionChanged();
++}
++
++void TimelineController::deletePauseZone(int start)
++{
++    const auto zone = pauseZoneAt(start);
++    if (!zone) {
++        return;
++    }
++    m_pauseSelection = zone->keys;
++    deleteSelectedPauseMarks();
++}
++
++void TimelineController::deleteSelectedPauseMarks()
++{
++    if (m_pauseSelection.isEmpty()) {
++        pCore->displayMessage(i18n("Click a pause mark to select it"), InformationMessage);
++        return;
++    }
++    QMap<QString, QList<int>> marks;
++    for (const QString &key : std::as_const(m_pauseSelection)) {
++        marks[key.section(QLatin1Char(':'), 0, 0)] << key.section(QLatin1Char(':'), 1).toInt();
++    }
++    m_pauseSelection.clear();
++    Q_EMIT pauseSelectionChanged();
++    CatavanPauses::removeMarks(marks);
++}
++
++void TimelineController::extractZones(QVector<QPoint> zones, const QString &undoText, std::function<bool(void)> undo, std::function<bool(void)> redo,
++                                      std::function<void(int, bool)> finished)
++{
++    QVector<int> tracks;
++    for (const auto &track : m_model->m_allTracks) {
++        if (track->shouldReceiveTimelineOp()) {
++            tracks << track->getId();
++        }
++    }
++    zones.erase(std::remove_if(zones.begin(), zones.end(), [](const QPoint &z) { return z.y() <= z.x(); }), zones.end());
++    if (tracks.isEmpty() || zones.isEmpty()) {
++        if (finished) {
++            finished(0, false);
++        }
++        return;
++    }
++    // From the first zone to the last, each moved back by what was already removed before it: a cut then only
++    // ripples what comes after it, usually the rest of one clip per track. From the last to the first, every cut
++    // would also move all the pieces left by the previous ones (130 cuts: 17 s instead of a few).
++    std::sort(zones.begin(), zones.end(), [](const QPoint &a, const QPoint &b) { return a.x() < b.x(); });
++
++    struct State
++    {
++        QVector<QPoint> zones;
++        QVector<int> tracks;
++        QString undoText;
++        Fun undo;
++        Fun redo;
++        // One undo/redo pair per zone, joined at the end: chaining them as they come (UPDATE_UNDO_REDO) copies the
++        // whole chain at every clip move, which made 60 cuts take 19 s.
++        std::vector<Fun> undos;
++        std::vector<Fun> redos;
++        std::function<void(int, bool)> finished;
++        bool moveGuides;
++        int done = 0;
++        int frames = 0; ///< frames removed so far, by which the next zones moved back
++        QPointer<QProgressDialog> dialog;
++    };
++    auto st = std::make_shared<State>();
++    st->zones = zones;
++    st->tracks = tracks;
++    st->undoText = undoText;
++    st->undo = undo;
++    st->redo = redo;
++    st->finished = finished;
++    st->moveGuides = KdenliveSettings::lockedGuides() == false && (uint)tracks.count() == m_model->m_allTracks.size();
++
++    auto *dialog = new QProgressDialog(pCore->window());
++    dialog->setWindowTitle(undoText);
++    dialog->setWindowModality(Qt::WindowModal);
++    dialog->setCancelButtonText(i18n("Stop"));
++    dialog->setRange(0, int(zones.count()));
++    dialog->setMinimumDuration(0);
++    dialog->setAutoClose(false);
++    dialog->setAutoReset(false);
++    dialog->setMinimumWidth(420);
++    dialog->setValue(0);
++    st->dialog = dialog;
++
++    // The changes before the cuts (st->undo/redo), then each cut; undone in the reverse order.
++    auto joinedUndo = [st]() {
++        auto undos = std::make_shared<std::vector<Fun>>(std::move(st->undos));
++        Fun first = st->undo;
++        return Fun([undos, first]() {
++            for (auto it = undos->rbegin(); it != undos->rend(); ++it) {
++                if (!(*it)()) {
++                    return false;
++                }
++            }
++            return first();
++        });
++    };
++    auto joinedRedo = [st]() {
++        auto redos = std::make_shared<std::vector<Fun>>(std::move(st->redos));
++        Fun first = st->redo;
++        return Fun([redos, first]() {
++            if (!first()) {
++                return false;
++            }
++            for (const Fun &f : *redos) {
++                if (!f()) {
++                    return false;
++                }
++            }
++            return true;
++        });
++    };
++    auto end = [st, joinedUndo, joinedRedo](bool stopped) {
++        if (st->dialog) {
++            st->dialog->deleteLater();
++        }
++        if (st->done > 0) {
++            pCore->pushUndo(joinedUndo(), joinedRedo(), st->undoText);
++        }
++        if (st->finished) {
++            st->finished(st->done, stopped);
++        }
++    };
++    const double fps = pCore->getCurrentFps();
++    // One step cuts zones for about 150 ms, then gives the event loop a turn (redraw, progress, Stop button).
++    auto step = std::make_shared<std::function<void()>>();
++    *step = [this, st, end, fps, step, joinedUndo]() {
++        if (!st->dialog || st->dialog->wasCanceled()) {
++            end(true);
++            *step = nullptr;
++            return;
++        }
++        QElapsedTimer timer;
++        timer.start();
++        while (st->done < st->zones.count() && timer.elapsed() < 150) {
++            const QPoint zone = st->zones.at(st->done) - QPoint(st->frames, st->frames);
++            Fun undo = []() { return true; };
++            Fun redo = []() { return true; };
++            if (!TimelineFunctions::extractZoneWithUndo(m_model, st->tracks, zone, false, -1, {}, undo, redo)) {
++                undo();
++                joinedUndo()();
++                st->done = 0;
++                if (st->dialog) {
++                    st->dialog->deleteLater();
++                }
++                pCore->displayMessage(i18n("Could not remove the marked parts"), ErrorMessage);
++                if (st->finished) {
++                    st->finished(0, false);
++                }
++                *step = nullptr;
++                return;
++            }
++            if (st->moveGuides) {
++                QList<CommentedTime> guidesToDelete = m_model->getGuideModel()->getMarkersInRange(zone.x(), zone.y());
++                for (auto &g : guidesToDelete) {
++                    m_model->getGuideModel()->removeMarker(g.time(), undo, redo);
++                }
++                QList<CommentedTime> guidesToMove = m_model->getGuideModel()->getMarkersInRange(zone.y(), -1);
++                if (!guidesToMove.isEmpty()) {
++                    GenTime fromPos(zone.x(), fps);
++                    GenTime toPos(zone.y(), fps);
++                    m_model->getGuideModel()->moveMarkers(guidesToMove, toPos, fromPos, undo, redo);
++                }
++            }
++            st->undos.push_back(std::move(undo));
++            st->redos.push_back(std::move(redo));
++            st->frames += zone.y() - zone.x();
++            st->done++;
++        }
++        if (st->done >= st->zones.count()) {
++            end(false);
++            *step = nullptr;
++            return;
++        }
++        // Show where the cut is: the next zone, where it is now.
++        const QPoint next = st->zones.at(st->done) - QPoint(st->frames, st->frames);
++        setPosition(next.x());
++        if (st->dialog) {
++            st->dialog->setLabelText(i18n("Removing part %1 of %2, at %3, and closing the gap\n%4 s removed so far", st->done + 1,
++                                          st->zones.count(), simplifiedTC(next.x()), QString::number(st->frames / fps, 'f', 1)));
++            st->dialog->setValue(st->done);
++        }
++        QTimer::singleShot(0, this, *step);
++    };
++    dialog->setLabelText(i18n("Removing part %1 of %2, at %3, and closing the gap\n%4 s removed so far", 1, zones.count(),
++                              simplifiedTC(zones.first().x()), QStringLiteral("0.0")));
++    QTimer::singleShot(0, this, *step);
++}
++
+ void TimelineController::extract(int clipId, bool singleSelectionMode)
+ {
+     if (clipId == -1) {
+@@ -4805,7 +6277,36 @@
  
  bool TimelineController::endFakeMove(int clipId, int position, bool updateView, bool logUndo, bool invalidateTimeline)
  {
@@ -1983,7 +4158,7 @@
      int subLayer = -1;
      if (m_model->isSubTitle(clipId)) {
          subLayer = m_model->getSubtitleLayer(clipId);
-@@ -4957,11 +5277,13 @@
+@@ -4957,11 +6458,13 @@
      int audio_delta, video_delta;
      audio_delta = video_delta = delta_track;
      int master_trackId = m_model->getItemTrackId(clipId);
@@ -1999,9 +4174,154 @@
      }
      int min = -1;
      int max = -1;
+@@ -5077,15 +6580,24 @@
+         }
+     }
+ 
++    // Catavan (groupTracksIndependent): the clips that keep their track take their mixes along, even when others change track
++    std::vector<int> sameTrackIds;
++    for (int t : affected_trackIds) {
++        if (delta_track == 0 || (m_model->getTrackById_const(t)->isAudioTrack() ? audio_delta : video_delta) == 0) {
++            sameTrackIds.push_back(t);
++        }
++    }
++    Fun sync_mix = [this, sameTrackIds, finalMove]() {
++        for (int t : sameTrackIds) {
++            m_model->getTrackById_const(t)->syncronizeMixes(finalMove);
++        }
++        return true;
++    };
++    sync_mix();
++    PUSH_LAMBDA(sync_mix, redo);
++    // Catavan: the undo too, this runs in the Normal mode with overlapCrossfade (a mix inside the group stayed behind)
++    PUSH_LAMBDA(sync_mix, undo);
+     if (delta_track == 0) {
+-        Fun sync_mix = [this, affected_trackIds, finalMove]() {
+-            for (int t : affected_trackIds) {
+-                m_model->getTrackById_const(t)->syncronizeMixes(finalMove);
+-            }
+-            return true;
+-        };
+-        sync_mix();
+-        PUSH_LAMBDA(sync_mix, redo);
+         return true;
+     }
+     for (int item : sorted_clips) {
+@@ -5094,6 +6606,9 @@
+         }
+         int trackId = new_track_ids[item];
+         int previous_track = old_track_ids[item];
++        if (trackId == previous_track) {
++            continue;
++        }
+         MixInfo mixData = mixInfoToMove[item];
+         std::pair<int, int> mixTracks = mixTracksToMove[item];
+         std::pair<QString, QVector<QPair<QString, QVariant>>> mixParams = mixToMove[item];
+@@ -5299,18 +6814,31 @@
+     return false;
+ }
+ 
++const KColorScheme &TimelineController::colorScheme(bool complementary) const
++{
++    const QPalette palette = QApplication::palette();
++    // The cache key changes whenever the palette changes (theme switch), so the cached scheme follows it.
++    const qint64 key = palette.cacheKey() * 4 + palette.currentColorGroup();
++    const int i = complementary ? 1 : 0;
++    if (!m_colorScheme[i] || m_colorSchemeKey[i] != key) {
++        m_colorScheme[i].emplace(palette.currentColorGroup(), complementary ? KColorScheme::Complementary : KColorScheme::View);
++        m_colorSchemeKey[i] = key;
++    }
++    return *m_colorScheme[i];
++}
++
+ QColor TimelineController::videoColor() const
+ {
+     if (KdenliveSettings::videoColor().alpha() > 0) {
+         return KdenliveSettings::videoColor();
+     }
+-    KColorScheme scheme(QApplication::palette().currentColorGroup());
++    const KColorScheme &scheme = colorScheme();
+     return scheme.foreground(KColorScheme::LinkText).color();
+ }
+ 
+ QColor TimelineController::targetColor() const
+ {
+-    KColorScheme scheme(QApplication::palette().currentColorGroup());
++    const KColorScheme &scheme = colorScheme();
+     QColor base = scheme.foreground(KColorScheme::PositiveText).color();
+     QColor high = QApplication::palette().highlightedText().color();
+     double factor = 0.3;
+@@ -5321,7 +6849,7 @@
+ 
+ QColor TimelineController::targetTextColor() const
+ {
+-    KColorScheme scheme(QApplication::palette().currentColorGroup());
++    const KColorScheme &scheme = colorScheme();
+     return scheme.background(KColorScheme::PositiveBackground).color();
+ }
+ 
+@@ -5338,7 +6866,7 @@
+     if (KdenliveSettings::titleColor().alpha() > 0) {
+         return KdenliveSettings::titleColor();
+     }
+-    KColorScheme scheme(QApplication::palette().currentColorGroup());
++    const KColorScheme &scheme = colorScheme();
+     QColor base = scheme.foreground(KColorScheme::LinkText).color();
+     QColor high = scheme.foreground(KColorScheme::NegativeText).color();
+     QColor title = QColor(qBound(0, base.red() + int(high.red() - 128), 255), qBound(0, base.green() + int(high.green() - 128), 255),
+@@ -5351,7 +6879,7 @@
+     if (KdenliveSettings::imageColor().alpha() > 0) {
+         return KdenliveSettings::imageColor();
+     }
+-    KColorScheme scheme(QApplication::palette().currentColorGroup());
++    const KColorScheme &scheme = colorScheme();
+     return scheme.foreground(KColorScheme::NeutralText).color();
+ }
+ 
+@@ -5360,7 +6888,7 @@
+     if (KdenliveSettings::slideshowColor().alpha() > 0) {
+         return KdenliveSettings::slideshowColor();
+     }
+-    KColorScheme scheme(QApplication::palette().currentColorGroup());
++    const KColorScheme &scheme = colorScheme();
+     QColor base = scheme.foreground(KColorScheme::LinkText).color();
+     QColor high = scheme.foreground(KColorScheme::NeutralText).color();
+     QColor slide = QColor(qBound(0, base.red() + int(high.red() - 128), 255), qBound(0, base.green() + int(high.green() - 128), 255),
+@@ -5370,19 +6898,19 @@
+ 
+ QColor TimelineController::lockedColor() const
+ {
+-    KColorScheme scheme(QApplication::palette().currentColorGroup());
++    const KColorScheme &scheme = colorScheme();
+     return scheme.foreground(KColorScheme::NegativeText).color();
+ }
+ 
+ QColor TimelineController::groupColor() const
+ {
+-    KColorScheme scheme(QApplication::palette().currentColorGroup());
++    const KColorScheme &scheme = colorScheme();
+     return scheme.foreground(KColorScheme::ActiveText).color().darker(150);
+ }
+ 
+ QColor TimelineController::getDefaultClipColor(ClipType::ProducerType type) const
+ {
+-    KColorScheme scheme(QApplication::palette().currentColorGroup());
++    const KColorScheme &scheme = colorScheme();
+     switch (type) {
+     case ClipType::Video:
+     case ClipType::AV:
+@@ -5451,7 +6979,7 @@
+ 
+ QColor TimelineController::selectionColor() const
+ {
+-    KColorScheme scheme(QApplication::palette().currentColorGroup(), KColorScheme::Complementary);
++    const KColorScheme &scheme = colorScheme(true);
+     if (m_model && m_model->singleSelectionMode()) {
+         return Qt::red;
+     }
 --- a/kdenlive-26.08.2/tests/vegasgrouptest.cpp
 +++ b/kdenlive-26.08.2/tests/vegasgrouptest.cpp
-@@ -0,0 +1,200 @@
+@@ -0,0 +1,315 @@
 +/*
 +    Catavan: Ungroup takes only the picked clips out of their group (ungroupSelectedOnly)
 +    SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
@@ -2013,6 +4333,7 @@
 +#include "doc/docundostack.hpp"
 +#include "doc/kdenlivedoc.h"
 +#include "kdenlivesettings.h"
++#include "timeline2/view/timelinecontroller.h"
 +
 +using namespace fakeit;
 +
@@ -2057,38 +4378,43 @@
 +    };
 +    auto groupOf = [&](int id) { return timeline->getGroupElements(id); };
 +
-+    SECTION("A clip leaves a group of three with its audio, the two others stay grouped")
++    SECTION("Only the clip leaves a group of three, its audio and the two others stay grouped")
 +    {
 +        REQUIRE(timeline->requestClipsGroup({a, b, c}) > -1);
 +        REQUIRE(groupOf(a) == join({pairA, pairB, pairC}));
 +
 +        REQUIRE(timeline->requestRemoveItemsFromGroups({b}));
++        const Set rest = join({pairA, pairC, Set{audioB}});
 +        auto removedState = [&]() {
 +            REQUIRE(timeline->checkConsistency());
-+            REQUIRE(groupOf(a) == join({pairA, pairC}));
-+            REQUIRE(groupOf(c) == join({pairA, pairC}));
-+            REQUIRE(groupOf(b) == pairB);
-+            REQUIRE(groupOf(audioB) == pairB);
++            REQUIRE(groupOf(a) == rest);
++            REQUIRE(groupOf(audioB) == rest);
++            REQUIRE(groupOf(b) == Set{b});
++            // The pairs left whole keep their link
++            REQUIRE(timeline->getClipSplitPartner(a) == audioA);
++            REQUIRE(timeline->getClipSplitPartner(c) == audioC);
 +        };
 +        removedState();
 +        undoStack->undo();
 +        REQUIRE(timeline->checkConsistency());
 +        REQUIRE(groupOf(b) == join({pairA, pairB, pairC}));
++        REQUIRE(timeline->getClipSplitPartner(b) == audioB);
 +        undoStack->redo();
 +        removedState();
 +
-+        // Picking the audio part takes the same pair out
++        // The audio part alone can leave too
 +        undoStack->undo();
 +        REQUIRE(timeline->requestRemoveItemsFromGroups({audioB}));
-+        removedState();
-+
-+        // A group left with one member is removed; the pairs stay
-+        REQUIRE(timeline->requestRemoveItemsFromGroups({a}));
 +        REQUIRE(timeline->checkConsistency());
-+        REQUIRE(groupOf(a) == pairA);
-+        REQUIRE(groupOf(c) == pairC);
++        REQUIRE(groupOf(audioB) == Set{audioB});
++        REQUIRE(groupOf(b) == join({pairA, pairC, Set{b}}));
++
++        // A group left with one member is removed
 +        undoStack->undo();
-+        removedState();
++        REQUIRE(timeline->requestRemoveItemsFromGroups({a, audioA, b, audioB}));
++        REQUIRE(timeline->checkConsistency());
++        REQUIRE(groupOf(c) == pairC);
++        REQUIRE(groupOf(a) == Set{a});
 +    }
 +
 +    SECTION("Two clips leave at once")
@@ -2096,28 +4422,63 @@
 +        REQUIRE(timeline->requestClipsGroup({a, b, c}) > -1);
 +        REQUIRE(timeline->requestRemoveItemsFromGroups({a, c}));
 +        REQUIRE(timeline->checkConsistency());
-+        REQUIRE(groupOf(a) == pairA);
-+        REQUIRE(groupOf(b) == pairB);
-+        REQUIRE(groupOf(c) == pairC);
++        REQUIRE(groupOf(a) == Set{a});
++        REQUIRE(groupOf(c) == Set{c});
++        REQUIRE(groupOf(b) == join({pairB, Set{audioA, audioC}}));
 +        undoStack->undo();
 +        REQUIRE(groupOf(b) == join({pairA, pairB, pairC}));
 +    }
 +
-+    SECTION("Nested groups: the clip leaves all of them")
++    SECTION("Nested groups: the clip leaves all of them, the rest is one flat group")
 +    {
 +        REQUIRE(timeline->requestClipsGroup({a, b}) > -1);
 +        REQUIRE(timeline->requestClipsGroup({a, c}) > -1);
 +        REQUIRE(groupOf(c) == join({pairA, pairB, pairC}));
 +        REQUIRE(timeline->requestRemoveItemsFromGroups({a}));
 +        REQUIRE(timeline->checkConsistency());
-+        REQUIRE(groupOf(a) == pairA);
-+        REQUIRE(groupOf(b) == join({pairB, pairC}));
++        REQUIRE(groupOf(a) == Set{a});
++        REQUIRE(groupOf(b) == join({pairB, pairC, Set{audioA}}));
++        // Flattened: no group inside the group, only the pairs
++        const int root = KdenliveTests::groupsModel(timeline)->getRootId(b);
++        for (int child : KdenliveTests::groupsModel(timeline)->getDirectChildren(root)) {
++            REQUIRE((!timeline->isGroup(child) || KdenliveTests::groupsModel(timeline)->getType(child) == GroupType::AVSplit));
++        }
 +        undoStack->undo();
 +        REQUIRE(timeline->checkConsistency());
 +        REQUIRE(groupOf(a) == join({pairA, pairB, pairC}));
 +        // The inner group {a, b} is back
 +        undoStack->undo();
 +        REQUIRE(groupOf(a) == join({pairA, pairB}));
++    }
++
++    SECTION("Grouping a group with more clips makes one flat group, as in Vegas")
++    {
++        // Group A = a, b; then c joins it
++        REQUIRE(timeline->requestClipsGroup({a, b}) > -1);
++        const int groupA = KdenliveTests::groupsModel(timeline)->getRootId(a);
++        REQUIRE(timeline->requestClipsGroupFlat(join({pairA, pairB, Set{c}})) > -1);
++        REQUIRE(timeline->checkConsistency());
++        const Set all = join({pairA, pairB, pairC});
++        REQUIRE(groupOf(c) == all);
++        const int root = KdenliveTests::groupsModel(timeline)->getRootId(a);
++        REQUIRE(root != groupA);
++        REQUIRE(KdenliveTests::groupsModel(timeline)->getDirectChildren(root).size() == 3);
++        for (int child : KdenliveTests::groupsModel(timeline)->getDirectChildren(root)) {
++            REQUIRE(KdenliveTests::groupsModel(timeline)->getType(child) == GroupType::AVSplit);
++        }
++        // Ungrouping a takes out only a: b, c and the audio of a stay grouped
++        REQUIRE(timeline->requestRemoveItemsFromGroups({a}));
++        REQUIRE(timeline->checkConsistency());
++        REQUIRE(groupOf(a) == Set{a});
++        REQUIRE(groupOf(c) == join({pairB, pairC, Set{audioA}}));
++        // Undo: the flat group, then group A again
++        undoStack->undo();
++        REQUIRE(groupOf(a) == all);
++        undoStack->undo();
++        REQUIRE(timeline->checkConsistency());
++        REQUIRE(groupOf(a) == join({pairA, pairB}));
++        REQUIRE(KdenliveTests::groupsModel(timeline)->getRootId(a) == groupA);
++        REQUIRE(groupOf(c) == pairC);
 +    }
 +
 +    SECTION("A clip alone with its audio: the pair is split, as the original Ungroup")
@@ -2140,6 +4501,76 @@
 +    pCore->projectManager()->closeCurrentDocument(false, false);
 +}
 +
++TEST_CASE("Shift+click range on one track, then Ungroup", "[VegasGroup]")
++{
++    auto binModel = pCore->projectItemModel();
++    binModel->clean();
++    std::shared_ptr<DocUndoStack> undoStack = std::make_shared<DocUndoStack>(nullptr);
++
++    KdenliveDoc document(undoStack);
++    pCore->projectManager()->testSetDocument(&document);
++    QDateTime documentDate = QDateTime::currentDateTime();
++    KdenliveTests::updateTimeline(false, QString(), QString(), documentDate, 0);
++    auto timeline = document.getTimeline(document.uuid());
++    pCore->projectManager()->testSetActiveTimeline(timeline);
++    TimelineController controller(nullptr);
++    controller.setModel(timeline);
++    // The clip actions and the trimming mode ask the main window, which the tests do not have
++    QObject::disconnect(&controller, &TimelineController::selectionChanged, nullptr, nullptr);
++
++    int videoTrack = timeline->getTrackIndexFromPosition(2);
++    int videoTrack2 = timeline->getTrackIndexFromPosition(3);
++    QString binId = KdenliveTests::createProducerWithSound(pCore->getProjectProfile(), binModel, 50);
++    QString colorId = KdenliveTests::createProducer(pCore->getProjectProfile(), "red", binModel, 50);
++    QMap<int, QString> audioInfo;
++    audioInfo.insert(1, QStringLiteral("stream1"));
++    KdenliveTests::setAudioTargets(timeline, audioInfo);
++    using Set = std::unordered_set<int>;
++    auto groupOf = [&](int id) { return timeline->getGroupElements(id); };
++
++    // Clips cut one after the other, each with its audio and a clip on the second video track, grouped
++    std::vector<int> video, audio, video2;
++    for (int i = 0; i < 3; i++) {
++        int v, v2;
++        REQUIRE(timeline->requestClipInsertion(binId, videoTrack, i * 50, v));
++        REQUIRE(timeline->requestClipInsertion(colorId, videoTrack2, i * 50, v2));
++        REQUIRE(timeline->requestClipsGroupFlat({v, v2}) > -1);
++        video.push_back(v);
++        audio.push_back(timeline->getClipSplitPartner(v));
++        video2.push_back(v2);
++        REQUIRE(groupOf(v) == Set{v, audio[i], v2});
++    }
++
++    // Click the first one, Shift+click the last one: the clips of that track in between, with their groups selected
++    timeline->requestAddToSelection(video[0], true);
++    controller.setClickedItem(video[0], false);
++    controller.selectItemsBetween(video[0], video[2], false);
++    const auto selection = timeline->getCurrentSelection();
++    for (int i = 0; i < 3; i++) {
++        REQUIRE(selection.count(video[i]) == 1);
++        REQUIRE(selection.count(video2[i]) == 1);
++    }
++
++    // Ungroup: only those clips leave their groups, the rest of each group stays grouped
++    controller.unGroupSelection();
++    // They stay selected
++    REQUIRE(timeline->getCurrentSelection() == Set{video[0], video[1], video[2]});
++    timeline->requestClearSelection();
++    REQUIRE(timeline->checkConsistency());
++    for (int i = 0; i < 3; i++) {
++        REQUIRE(groupOf(video[i]) == Set{video[i]});
++        REQUIRE(groupOf(audio[i]) == Set{audio[i], video2[i]});
++    }
++    // One undo step brings them back
++    undoStack->undo();
++    timeline->requestClearSelection();
++    for (int i = 0; i < 3; i++) {
++        REQUIRE(groupOf(video[i]) == Set{video[i], audio[i], video2[i]});
++    }
++
++    pCore->projectManager()->closeCurrentDocument(false, false);
++}
++
 +TEST_CASE("Moving a grouped clip to another track keeps the other kind on its tracks", "[VegasGroup]")
 +{
 +    auto binModel = pCore->projectItemModel();
@@ -2153,6 +4584,9 @@
 +    auto timeline = document.getTimeline(document.uuid());
 +    pCore->projectManager()->testSetActiveTimeline(timeline);
 +
++    // Written for the classic layout: with freeTrackLayout the drop on V2 would create an audio track right below it
++    const bool freeTrackLayout = KdenliveSettings::freeTrackLayout();
++    KdenliveSettings::setFreeTrackLayout(false);
 +    int video1 = timeline->getTrackIndexFromPosition(2);
 +    int video2 = timeline->getTrackIndexFromPosition(3);
 +    REQUIRE_FALSE(timeline->isAudioTrack(video1));
@@ -2200,6 +4634,7 @@
 +        KdenliveSettings::setGroupTracksIndependent(true);
 +    }
 +
++    KdenliveSettings::setFreeTrackLayout(freeTrackLayout);
 +    pCore->projectManager()->closeCurrentDocument(false, false);
 +}
 --- a/kdenlive-26.08.2/po/pt_BR/kdenlive.po
@@ -2610,7 +5045,17 @@
  "Apenas para usuários avançados, pois você terá que configurar tudo "
  "corretamente por conta própria."
  
-@@ -47932,3 +47932,508 @@
+@@ -45557,9 +45557,6 @@
+ #~ msgid "track"
+ #~ msgstr "faixa"
+ 
+-#~ msgid "Check"
+-#~ msgstr "Caixa de seleção"
+-
+ #~ msgid "Show video thumbnails"
+ #~ msgstr "Mostrar miniaturas de vídeo"
+ 
+@@ -47932,3 +47929,1889 @@
  #~ msgctxt "@action:button"
  #~ msgid "Confirm"
  #~ msgstr "Confirmar"
@@ -2644,6 +5089,36 @@
 +msgctxt "@option Catavan auto ripple mode"
 +msgid "Clips and Markers"
 +msgstr "Clipes e marcadores"
++
++#. Catavan
++#: src/mainwindow.cpp
++msgctxt "@option Catavan auto ripple mode"
++msgid "Keep Sync"
++msgstr "Manter sincronia"
++
++#. Catavan
++#: src/mainwindow.cpp
++msgctxt "@option Catavan auto ripple mode"
++msgid "Each Track Alone"
++msgstr "Somente a trilha"
++
++#. Catavan
++#: src/mainwindow.cpp
++msgctxt "@info:tooltip Catavan"
++msgid "Clips grouped with the pulled clips move along, as far as the free space allows"
++msgstr "Os clipes agrupados com os clipes puxados vão junto, até onde houver espaço livre"
++
++#. Catavan
++#: src/mainwindow.cpp
++msgctxt "@info:tooltip Catavan"
++msgid "Each track is pulled back as far as its own free space allows, even if grouped clips lose sync"
++msgstr "Cada trilha é puxada até onde o seu próprio espaço livre permite, mesmo que clipes agrupados percam a sincronia"
++
++#. Catavan
++#: src/timeline2/view/timelinecontroller.cpp
++msgctxt "@info:status Catavan"
++msgid "Ripple limited to keep the grouped clips in sync"
++msgstr "Ripple limitado para manter a sincronia dos clipes agrupados"
 +
 +#. Catavan
 +#: src/mainwindow.cpp
@@ -2681,6 +5156,39 @@
 +#: src/ui/configtimeline_ui.ui
 +msgid "Overlapping clips creates a crossfade"
 +msgstr "Sobrepor clipes cria uma transição (crossfade)"
++
++#. Catavan
++#: src/ui/configtimeline_ui.ui
++msgid "Show the X of the overlap while dragging:"
++msgstr "Mostrar o X da sobreposição ao arrastar:"
++
++#. Catavan
++#: src/ui/configtimeline_ui.ui
++msgid ""
++"While a clip is dragged, an X (the clip before fades out, the dragged one "
++"fades in) marks where the clips overlap. \"When an overlap starts\" shows it "
++"only on a new overlap; \"Always\" shows it over the crossfades the clips "
++"already have too"
++msgstr ""
++"Enquanto um clipe é arrastado, um X (o clipe anterior some, o arrastado "
++"aparece) marca onde os clipes se sobrepõem. \"Ao iniciar uma sobreposição\" "
++"mostra o X só numa sobreposição nova; \"Sempre\" mostra também sobre os "
++"crossfades que os clipes já têm"
++
++#. Catavan
++#: src/ui/configtimeline_ui.ui
++msgid "When an overlap starts"
++msgstr "Ao iniciar uma sobreposição"
++
++#. Catavan
++#: src/ui/configtimeline_ui.ui
++msgid "Never"
++msgstr "Nunca"
++
++#. Catavan
++#: src/ui/configtimeline_ui.ui
++msgid "Always"
++msgstr "Sempre"
 +
 +#. Catavan
 +#: src/ui/configtimeline_ui.ui
@@ -2837,30 +5345,34 @@
 +
 +#. Catavan
 +#: src/ui/configtimeline_ui.ui
-+msgid "Ungroup removes only the clicked clip from its group"
-+msgstr "Desagrupar remove do grupo só o clipe clicado"
++msgid "Flat groups: Ungroup removes only the clicked clip from its group"
++msgstr "Grupos planos: Desagrupar remove do grupo só o clipe clicado"
 +
 +#. Catavan
 +#: src/ui/configtimeline_ui.ui
 +msgid ""
-+"Ungroup takes only the clicked clip (with its audio or video) out of its "
-+"group and the other clips stay grouped; Ctrl+click (Shift+click without the "
-+"Vegas selection) picks more clips, Alt+click picks a single item. Unchecked, "
-+"Ungroup dissolves the whole group"
++"Flat groups, as in Vegas: grouping clips that are already in a group joins "
++"them all in one group, and Ungroup takes only the clicked clip out of its "
++"group (even the video of a clip with audio) while the other clips stay "
++"grouped; Ctrl+click (Shift+click without the Vegas selection) picks more "
++"clips, Alt+click picks a single item. Unchecked, groups nest inside groups "
++"and Ungroup dissolves the whole group"
 +msgstr ""
-+"Desagrupar tira do grupo só o clipe clicado (com o seu áudio ou vídeo) e os "
-+"outros clipes continuam agrupados; Ctrl+clique (Shift+clique sem a seleção "
-+"do Vegas) escolhe mais clipes, Alt+clique escolhe um item só. Desmarcado, "
-+"Desagrupar desfaz o grupo inteiro"
++"Grupos planos, como no Vegas: agrupar clipes que já estão num grupo junta "
++"todos num grupo só, e Desagrupar tira do grupo só o clipe clicado (até o "
++"vídeo de um clipe com áudio) e os outros clipes continuam agrupados; "
++"Ctrl+clique (Shift+clique sem a seleção do Vegas) escolhe mais clipes, "
++"Alt+clique escolhe um item só. Desmarcado, os grupos ficam uns dentro dos "
++"outros e Desagrupar desfaz o grupo inteiro"
 +
 +#. Catavan
 +#: src/kdenlivesettings.kcfg
 +msgid ""
-+"Ungroup takes only the clicked clips out of their group; the other clips stay "
-+"grouped."
++"Flat groups: grouping joins the existing groups in one group, and Ungroup "
++"takes only the clicked clips out of their group; the other clips stay grouped."
 +msgstr ""
-+"Desagrupar tira do grupo só os clipes clicados; os outros clipes continuam "
-+"agrupados."
++"Grupos planos: agrupar junta os grupos existentes num grupo só, e Desagrupar "
++"tira do grupo só os clipes clicados; os outros clipes continuam agrupados."
 +
 +#. Catavan
 +#: src/timeline2/model/timelinemodel.cpp
@@ -2897,19 +5409,21 @@
 +
 +#. Catavan
 +#: src/ui/configtimeline_ui.ui
-+msgid "Vegas shortcuts: M marker, G group, Ctrl+L Auto Ripple"
-+msgstr "Atalhos do Vegas: M marcador, G agrupar, Ctrl+L Auto Ripple"
++msgid "Vegas shortcuts: M marker, G group, Ctrl+L Auto Ripple, Shift+V/B insert"
++msgstr "Atalhos do Vegas: M marcador, G agrupar, Ctrl+L Auto Ripple, Shift+V/B inserir"
 +
 +#. Catavan
 +#: src/ui/configtimeline_ui.ui
 +msgid ""
 +"As in Vegas: M adds or removes a timeline marker, G groups the selected clips "
-+"(Ctrl+G still works) and Ctrl+L toggles Auto Ripple. Takes effect after a "
-+"restart"
++"(Ctrl+G still works), Ctrl+L toggles Auto Ripple and Shift+V / Shift+B "
++"insert / overwrite the bin clip zone (V and B in Kdenlive). Takes effect after "
++"a restart"
 +msgstr ""
 +"Como no Vegas: M adiciona ou remove um marcador da linha do tempo, G agrupa os "
-+"clipes selecionados (Ctrl+G continua funcionando) e Ctrl+L liga/desliga o "
-+"Auto Ripple. Vale depois de reiniciar"
++"clipes selecionados (Ctrl+G continua funcionando), Ctrl+L liga/desliga o "
++"Auto Ripple e Shift+V / Shift+B inserem / sobrescrevem a zona do clipe da Bin "
++"(V e B no Kdenlive). Vale depois de reiniciar"
 +
 +#. Catavan
 +#: src/kdenlivesettings.kcfg
@@ -3119,3 +5633,1315 @@
 +msgstr ""
 +"Arrastar numa parte vazia da timeline define a zona (entrada onde o arraste "
 +"começa, saída onde termina), como no Vegas."
++
++#. Catavan
++#: src/ui/configtimeline_ui.ui
++msgid "Free track layout (audio tracks below each video track)"
++msgstr "Trilhas livres (trilhas de áudio abaixo de cada trilha de vídeo)"
++
++#. Catavan
++#: src/ui/configtimeline_ui.ui
++msgid ""
++"Video and audio tracks keep the order you give them and can be mixed freely "
++"(Add Track and Move Track Up/Down accept any position). Dropping a clip with "
++"audio on a video track puts each audio stream on the audio tracks right below "
++"it, skipping those with a clip in the way, and creates the missing audio tracks"
++msgstr ""
++"As trilhas de vídeo e de áudio ficam na ordem que você der e podem ser "
++"intercaladas livremente (Adicionar trilha e Mover trilha para cima/baixo "
++"aceitam qualquer posição). Soltar um clipe com áudio numa trilha de vídeo põe "
++"cada faixa de áudio nas trilhas de áudio logo abaixo dela, pulando as que têm "
++"um clipe no caminho, e cria as trilhas de áudio que faltarem"
++
++#. Catavan
++#: src/kdenlivesettings.kcfg
++msgid ""
++"Video and audio tracks can be placed in any order; an audio/video clip dropped "
++"on a video track puts its audio on the free audio tracks right below it, "
++"creating the missing ones."
++msgstr ""
++"As trilhas de vídeo e de áudio podem ficar em qualquer ordem; um clipe de "
++"áudio e vídeo solto numa trilha de vídeo põe o áudio nas trilhas de áudio "
++"livres logo abaixo dela, criando as que faltarem."
++
++#. Catavan
++#: src/timeline2/view/qml/Timeline.qml src/timeline2/view/qml/TrackHead.qml
++msgid "New track"
++msgstr "Nova trilha"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Pause: silence"
++msgstr "Pausa: silêncio"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Pause: breath"
++msgstr "Pausa: respiro"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Pause: sound"
++msgstr "Pausa: som"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Pause: review"
++msgstr "Pausa: revisar"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Pause detection is already running"
++msgstr "A detecção de pausas já está em andamento"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "No clip with audio to analyze"
++msgstr "Nenhum clipe com áudio para analisar"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "%1 pause marked: review it on the timeline, then use Remove Marked Pauses"
++msgid_plural "%1 pauses marked: review them on the timeline, then use Remove Marked Pauses"
++msgstr[0] "%1 pausa marcada: revise na linha do tempo e depois use Remover pausas marcadas"
++msgstr[1] "%1 pausas marcadas: revise na linha do tempo e depois use Remover pausas marcadas"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Audio track %1"
++msgstr "Faixa de áudio %1"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "silent"
++msgstr "muda"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Audio Track"
++msgstr "Faixa de áudio"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid ""
++"%1 has several audio tracks.\n"
++"Which one holds the voice to transcribe?"
++msgstr ""
++"%1 tem várias faixas de áudio.\n"
++"Qual delas tem a voz a transcrever?"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "The transcription engine is not installed in %1"
++msgstr "O motor de transcrição não está instalado em %1"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Transcribing %1: %2%"
++msgstr "Transcrevendo %1: %2%"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Transcribing %1…"
++msgstr "Transcrevendo %1…"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "the transcription engine stopped"
++msgstr "o motor de transcrição parou"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Transcription failed: %1"
++msgstr "A transcrição falhou: %1"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "sound"
++msgstr "som"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "silence"
++msgstr "silêncio"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "breath"
++msgstr "respiro"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "silence and breath"
++msgstr "silêncio e respiro"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Detect pauses"
++msgstr "Detectar pausas"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "No marked pause on the timeline"
++msgstr "Nenhuma pausa marcada na linha do tempo"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Remove marked pauses"
++msgstr "Remover pausas marcadas"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "%1 marked part removed (%2 s)"
++msgid_plural "%1 marked parts removed (%2 s)"
++msgstr[0] "%1 trecho marcado removido (%2 s)"
++msgstr[1] "%1 trechos marcados removidos (%2 s)"
++
++#. Catavan
++#: src/timeline2/view/timelinecontroller.cpp
++msgid "Could not remove the marked parts"
++msgstr "Não foi possível remover os trechos marcados"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Clear pause marks"
++msgstr "Limpar marcações de pausa"
++
++#. Catavan
++#: src/mainwindow.cpp
++msgid "Detect Pauses"
++msgstr "Detectar pausas"
++
++#. Catavan
++#: src/mainwindow.cpp
++msgid "Remove Marked Pauses"
++msgstr "Remover pausas marcadas"
++
++#. Catavan
++#: src/mainwindow.cpp
++msgid "Clear Pause Marks"
++msgstr "Limpar marcações de pausa"
++
++#. Catavan
++#: src/kdenliveui.rc src/timeline2/view/timelinetabs.cpp
++msgid "Pauses"
++msgstr "Pausas"
++
++#. Catavan
++#: src/timeline2/view/qml/Clip.qml
++msgid "Keep this part: remove the mark"
++msgstr "Manter este trecho: tirar a marcação"
++
++#. Catavan
++#: src/mainwindow.cpp
++msgid "Smart Pre-edit"
++msgstr "Pré-edição inteligente"
++
++#. Catavan
++#: src/mainwindow.cpp
++msgid "Lock the clips and review, in two steps, the pauses and then the retakes marked by the transcription: only the marks can be changed"
++msgstr "Trava os clipes para revisar, em duas etapas, as pausas e depois as regravações marcadas pela transcrição: só as marcações podem ser alteradas"
++
++
++#. Catavan
++#: src/timeline2/view/timelinecontroller.cpp
++msgid "Click a pause mark to select it"
++msgstr "Clique numa marcação de pausa para selecioná-la"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Keep a pause"
++msgid_plural "Keep %1 pauses"
++msgstr[0] "Manter uma pausa"
++msgstr[1] "Manter %1 pausas"
++
++#. Catavan
++#: src/timeline2/view/qml/Timeline.qml
++msgid "Smart pre-edit: clips are locked. Click a mark + Delete keeps that part; drag the edges to adjust."
++msgstr "Pré-edição inteligente: clipes travados. Clique numa marcação + Del mantém o trecho; arraste as bordas para ajustar."
++
++#. Catavan
++#: src/timeline2/view/qml/Timeline.qml
++msgid "Exit"
++msgstr "Sair"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Clips are locked: click a mark and press Delete to keep that part, drag its edges to adjust it."
++msgstr "Os clipes estão travados: clique numa marcação e aperte Del para manter o trecho; arraste as bordas para ajustar."
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgctxt "seconds"
++msgid " s"
++msgstr " s"
++
++
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Shorter pauses are not marked."
++msgstr "Pausas mais curtas não são marcadas."
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Shortest pause:"
++msgstr "Pausa mínima:"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Longer pauses get the review color: they may be intentional (showing something on screen). They are cut too."
++msgstr "Pausas mais longas ficam roxas (revisar): podem ser intencionais, como mostrar algo na tela. Também são cortadas."
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Review color above:"
++msgstr "Roxo (revisar) acima de:"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Silence"
++msgstr "Silêncio"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Breath"
++msgstr "Respiro"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Laughs, coughs, fillers or words the transcription missed: listen before cutting."
++msgstr "Risadas, tosses, \"hã\" ou palavras que a transcrição perdeu: ouça antes de cortar."
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Mark:"
++msgstr "Marcar:"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Changing these values marks the pauses again: marks changed by hand are redone."
++msgstr "Mudar estes valores refaz as marcações: o que foi ajustado à mão se perde (Ctrl+Z volta)."
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Exit Pre-edit"
++msgstr "Sair da pré-edição"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Calibrate pauses"
++msgstr "Calibrar pausas"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "%1 mark, %2 s to remove"
++msgid_plural "%1 marks, %2 s to remove"
++msgstr[0] "%1 marcação, %2 s a remover"
++msgstr[1] "%1 marcações, %2 s a remover"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Time kept after the last word before each pause, so it does not end abruptly. 0 cuts right at the end of the word."
++msgstr "Tempo mantido depois da última palavra antes de cada pausa, para não terminar seco. 0 corta logo no fim da palavra."
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Margin after the speech:"
++msgstr "Margem depois da fala:"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Time kept before the next word after each pause. 0 starts right at the word."
++msgstr "Tempo mantido antes da próxima palavra depois de cada pausa. 0 começa direto na palavra."
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Margin before the next speech:"
++msgstr "Margem antes da próxima fala:"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgctxt "decibels"
++msgid " dB"
++msgstr " dB"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "How far below your voice the audio must fall to count as silence. Less finds more pauses, with edges closer to the speech; more keeps the quiet ends of the words."
++msgstr "Quanto o áudio precisa ficar abaixo da sua voz para contar como silêncio. Menos acha mais pausas, com bordas mais perto da fala; mais preserva os finais baixos das palavras."
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Silence below the voice:"
++msgstr "Silêncio abaixo da voz:"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Finding the pauses of %1…"
++msgstr "Procurando as pausas de %1…"
++
++#. Catavan
++#: src/timeline2/view/timelinecontroller.cpp
++#, kde-format
++msgid ""
++"Removing part %1 of %2, at %3, and closing the gap\n"
++"%4 s removed so far"
++msgstr ""
++"Removendo o trecho %1 de %2, em %3, e fechando o espaço\n"
++"%4 s removidos até agora"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++#, kde-format
++msgid "Stopped: %1 marked part removed (%2 s), Ctrl+Z restores it"
++msgid_plural "Stopped: %1 marked parts removed (%2 s), Ctrl+Z restores them"
++msgstr[0] "Interrompido: %1 trecho marcado removido (%2 s), Ctrl+Z o restaura"
++msgstr[1] "Interrompido: %1 trechos marcados removidos (%2 s), Ctrl+Z os restaura"
++
++#. Catavan
++#: src/effects/effectstack/model/effectstackmodel.cpp
++#, kde-format
++msgid "Effect %1 is not installed."
++msgstr "O efeito %1 não está instalado."
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++#, kde-format
++msgid "Cut: retake"
++msgstr "Corte: regravação"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++#, kde-format
++msgid "retake"
++msgstr "regravação"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++#, kde-format
++msgid "Retakes"
++msgstr "Regravações"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++#, kde-format
++msgid ""
++"In red: a stretch said again right after (found by repeated words, or "
++"suggested by an AI agent with catavan-agent cuts add). Delete the mark to "
++"keep the stretch."
++msgstr ""
++"Em vermelho: trecho dito de novo logo depois (achado por palavras repetidas "
++"ou sugerido por um agente de IA com catavan-agent cuts add). Apague a "
++"marcação para manter o trecho."
++
++#. Catavan
++#, kde-format
++msgid "AI Setup"
++msgstr "Configuração da IA"
++
++#. Catavan
++#, kde-format
++msgid "AI Setup…"
++msgstr "Configurar IA…"
++
++#. Catavan
++#, kde-format
++msgid "Install the transcription engine and choose its model, language and glossaries"
++msgstr "Instalar o motor de transcrição e escolher modelo, idioma e glossários"
++
++#. Catavan
++#, kde-format
++msgid "Transcription engine (WhisperX)"
++msgstr "Motor de transcrição (WhisperX)"
++
++#. Catavan
++#, kde-format
++msgid "AI data folder:"
++msgstr "Pasta de dados da IA:"
++
++#. Catavan
++#, kde-format
++msgid "Python environment, models and caches of the transcription: about 10 GB. A fast disk with free space is best."
++msgstr "Ambiente Python, modelos e caches da transcrição: cerca de 10 GB. O ideal é um disco rápido com espaço livre."
++
++#. Catavan
++#, kde-format
++msgid "Check"
++msgstr "Verificar"
++
++#. Catavan
++#, kde-format
++msgid "Repair"
++msgstr "Reparar"
++
++#. Catavan
++#, kde-format
++msgid "Transcription"
++msgstr "Transcrição"
++
++#. Catavan
++#, kde-format
++msgid "Automatic (large-v3-turbo on the GPU, medium on the CPU)"
++msgstr "Automático (large-v3-turbo na placa de vídeo, medium no processador)"
++
++#. Catavan
++#, kde-format
++msgid "large-v3-turbo: fast, very good (GPU)"
++msgstr "large-v3-turbo: rápido, muito bom (placa de vídeo)"
++
++#. Catavan
++#, kde-format
++msgid "large-v3: best, slower"
++msgstr "large-v3: o melhor, mais lento"
++
++#. Catavan
++#, kde-format
++msgid "medium: good on the CPU"
++msgstr "medium: bom no processador"
++
++#. Catavan
++#, kde-format
++msgid "small: fast, less accurate"
++msgstr "small: rápido, menos preciso"
++
++#. Catavan
++#, kde-format
++msgid "A model is downloaded the first time it is used (0.5 to 3 GB)."
++msgstr "Cada modelo é baixado na primeira vez que é usado (0,5 a 3 GB)."
++
++#. Catavan
++#, kde-format
++msgid "Automatic (GPU when available)"
++msgstr "Automático (placa de vídeo quando houver)"
++
++#. Catavan
++#, kde-format
++msgid "NVIDIA GPU (CUDA)"
++msgstr "Placa de vídeo NVIDIA (CUDA)"
++
++#. Catavan
++#, kde-format
++msgid "CPU"
++msgstr "Processador"
++
++#. Catavan
++#, kde-format
++msgid "Run on:"
++msgstr "Executar em:"
++
++#. Catavan
++#, kde-format
++msgid "Detect"
++msgstr "Detectar"
++
++#. Catavan
++#, kde-format
++msgid "Detection listens to the first 30 seconds; choose the language when they are silent or mixed."
++msgstr "A detecção ouve os primeiros 30 segundos; escolha o idioma quando eles forem silenciosos ou misturados."
++
++#. Catavan
++#, kde-format
++msgid "Add a glossary file"
++msgstr "Adicionar um arquivo de glossário"
++
++#. Catavan
++#, kde-format
++msgid "Remove the selected glossary"
++msgstr "Remover o glossário selecionado"
++
++#. Catavan
++#, kde-format
++msgid "Glossaries:"
++msgstr "Glossários:"
++
++#. Catavan
++#, kde-format
++msgid "Glossary Files"
++msgstr "Arquivos de glossário"
++
++#. Catavan
++#, kde-format
++msgid "Text files (*.txt);;All files (*)"
++msgstr "Arquivos de texto (*.txt);;Todos os arquivos (*)"
++
++#. Catavan
++#, kde-format
++msgid "AI Data Folder"
++msgstr "Pasta de dados da IA"
++
++#. Catavan
++#, kde-format
++msgid "The Catavan AI scripts are missing from this installation."
++msgstr "Os scripts de IA do Catavan não estão nesta instalação."
++
++#. Catavan
++#, kde-format
++msgid "Checking the engine…"
++msgstr "Verificando o motor…"
++
++#. Catavan
++#, kde-format
++msgid "<b>Installed</b>: WhisperX %1, torch %2, Python %3."
++msgstr "<b>Instalado</b>: WhisperX %1, torch %2, Python %3."
++
++#. Catavan
++#, kde-format
++msgid "GPU: %1 (%2 GB) — transcribes about 10 minutes of speech per minute."
++msgstr "Placa de vídeo: %1 (%2 GB) — transcreve cerca de 10 minutos de fala por minuto."
++
++#. Catavan
++#, kde-format
++msgid ""
++"No usable GPU (CUDA or Vulkan): the transcription runs on the CPU (about as "
++"long as the speech, or longer)."
++msgstr ""
++"Nenhuma placa de vídeo utilizável (CUDA ou Vulkan): a transcrição roda no "
++"processador (leva mais ou menos o tempo da fala, ou mais)."
++
++#. Catavan
++#, kde-format
++msgid ""
++"GPU: %1 (%2 GB) cannot use CUDA (it needs a GeForce 20 series or newer with "
++"at least 2 GB) and whisper.cpp with Vulkan is not installed: the "
++"transcription runs on the CPU."
++msgstr ""
++"Placa de vídeo: %1 (%2 GB) não pode usar CUDA (precisa de uma GeForce série "
++"20 ou mais nova com pelo menos 2 GB) e o whisper.cpp com Vulkan não está "
++"instalado: a transcrição roda no processador."
++
++#. Catavan
++#, kde-format
++msgid "GPU: %1 (Vulkan, through whisper.cpp) — several times faster than the CPU."
++msgstr ""
++"Placa de vídeo: %1 (Vulkan, pelo whisper.cpp) — várias vezes mais rápida que "
++"o processador."
++
++#. Catavan
++#, kde-format
++msgid "Other GPU (Vulkan: Intel, AMD, older NVIDIA)"
++msgstr "Outra placa de vídeo (Vulkan: Intel, AMD, NVIDIA antiga)"
++
++#. Catavan
++#, kde-format
++msgid "No model downloaded yet: the first transcription downloads one."
++msgstr "Nenhum modelo baixado ainda: a primeira transcrição baixa um."
++
++#. Catavan
++#, kde-format
++msgid "Models: %1"
++msgstr "Modelos: %1"
++
++#. Catavan
++#, kde-format
++msgid "Install again what is missing or broken; what is installed is kept."
++msgstr "Instala de novo o que falta ou está quebrado; o que já está instalado é mantido."
++
++#. Catavan
++#, kde-format
++msgid "Problem: %1"
++msgstr "Problema: %1"
++
++#. Catavan
++#, kde-format
++msgid "The automatic installation is not available on Windows yet."
++msgstr "A instalação automática ainda não está disponível no Windows."
++
++#. Catavan
++#, kde-format
++msgid "Stopped. Repair continues from where it stopped."
++msgstr "Interrompido. Reparar continua de onde parou."
++
++#. Catavan
++#, kde-format
++msgid "Installing… the download can take a while; Catavan can be used meanwhile."
++msgstr "Instalando… o download pode demorar; dá para usar o Catavan enquanto isso."
++
++#. Catavan
++#, kde-format
++msgid "Transcription engine installed"
++msgstr "Motor de transcrição instalado"
++
++#. Catavan
++#, kde-format
++msgid "Installation failed. Fix the problem above and click Install again: it continues from where it stopped."
++msgstr "A instalação falhou. Resolva o problema acima e clique em Instalar de novo: ela continua de onde parou."
++
++#. Catavan
++#, kde-format
++msgid "Transcribe Again"
++msgstr "Transcrever de novo"
++
++#. Catavan
++#, kde-format
++msgid "No transcribed clip on the timeline"
++msgstr "Nenhum clipe transcrito na timeline"
++
++#. Catavan
++#, kde-format
++msgid "The current files are kept with the .old extension. Cuts suggested for them are dropped: the word numbers change."
++msgstr "Os arquivos atuais são mantidos com a extensão .old. Os cortes sugeridos para eles são descartados: a numeração das palavras muda."
++
++#. Catavan
++#, kde-format
++msgid "These options apply to the next transcriptions. A media file already transcribed keeps its transcript: use AI Editing > Transcribe Again."
++msgstr "Estas opções valem para as próximas transcrições. Um arquivo já transcrito mantém sua transcrição: use Edição com IA > Transcrever de novo."
++
++#. Catavan
++#, kde-format
++msgid "Text files with one term per line (names, brands, jargon), or \"wrong -> right\" to fix a word the transcription keeps getting wrong."
++msgstr "Arquivos de texto com um termo por linha (nomes, marcas, jargões), ou \"errado -> certo\" para corrigir uma palavra que a transcrição sempre erra."
++
++#. Catavan
++#, kde-format
++msgid "<b>Not installed.</b> The installation downloads about 7 GB (Python 3.12, WhisperX, torch with CUDA) and needs about 12 GB in the AI data folder (%1 GB free)."
++msgstr "<b>Não instalado.</b> A instalação baixa cerca de 7 GB (Python 3.12, WhisperX, torch com CUDA) e precisa de cerca de 12 GB na pasta de dados da IA (%1 GB livres)."
++
++#. Catavan
++#, kde-format
++msgid "Finding the pauses needs the transcription engine, which is not installed in %1.\nSet it up now?"
++msgstr "Encontrar as pausas precisa do motor de transcrição, que não está instalado em %1.\nConfigurar agora?"
++
++#. Catavan
++#, kde-format
++msgid "Transcribe %2 again with the current AI settings?"
++msgid_plural ""
++"Transcribe these %1 files again with the current AI settings?\n"
++"%2"
++msgstr[0] "Transcrever %2 de novo com as configurações atuais da IA?"
++msgstr[1] ""
++"Transcrever estes %1 arquivos de novo com as configurações atuais da IA?\n"
++"%2"
++
++#. Catavan
++#, kde-format
++msgid "Prepare Folder for AI Agents"
++msgstr "Preparar a pasta para agentes de IA"
++
++#. Catavan
++#, kde-format
++msgid "Save the project first: the guide goes into its folder"
++msgstr "Salve o projeto primeiro: o guia vai para a pasta dele"
++
++#. Catavan
++#, kde-format
++msgid "Python 3 is needed to prepare the folder"
++msgstr "É preciso o Python 3 para preparar a pasta"
++
++#. Catavan
++#, kde-format
++msgid ""
++"The folder %1 now has AGENTS.md, the guide an AI agent needs to work with "
++"this project (CLAUDE.md only points Claude Code to it).\n"
++"\n"
++"Open Claude Code, Codex or another agent in that folder and type \"start\": "
++"it marks the retakes and suggests images, videos, music and effects. The cuts "
++"appear in red in step 2 of the Smart Pre-edit, the suggestions as colored "
++"zones on the timeline. Then ask for whatever you want."
++msgstr ""
++"A pasta %1 agora tem o AGENTS.md, o guia de que um agente de IA precisa para "
++"trabalhar com este projeto (o CLAUDE.md só aponta o Claude Code para ele).\n"
++"\n"
++"Abra o Claude Code, o Codex ou outro agente nessa pasta e digite \"inicie\": "
++"ele marca os retakes e sugere imagens, vídeos, músicas e efeitos. Os cortes "
++"aparecem em vermelho na etapa 2 da Pré-edição inteligente, e as sugestões como "
++"zonas coloridas na linha do tempo. Depois é só pedir o que quiser."
++
++#. Catavan
++#, kde-format
++msgid "A CLAUDE.md or AGENTS.md of yours was kept as it was."
++msgstr "Um CLAUDE.md ou AGENTS.md que já existia foi mantido como estava."
++
++#. Catavan
++#, kde-format
++msgid "◀ Previous"
++msgstr "◀ Anterior"
++
++#. Catavan
++#, kde-format
++msgid "Next ▶"
++msgstr "Próxima ▶"
++
++#. Catavan
++#, kde-format
++msgid "Select the previous mark and put the playhead one second before it"
++msgstr "Seleciona a marcação anterior e põe o cursor um segundo antes dela"
++
++#. Catavan
++#, kde-format
++msgid ""
++"Select the next mark and put the playhead one second before it: Space plays "
++"it, Delete keeps that part"
++msgstr ""
++"Seleciona a próxima marcação e põe o cursor um segundo antes dela: Espaço "
++"toca, Delete mantém esse trecho"
++
++#. Catavan
++#, kde-format
++msgid "No mark on the timeline"
++msgstr "Nenhuma marcação na timeline"
++
++#. Catavan
++#, kde-format
++msgid "This is the first mark"
++msgstr "Esta é a primeira marcação"
++
++#. Catavan
++#, kde-format
++msgid "This is the last mark"
++msgstr "Esta é a última marcação"
++
++#. Catavan
++#, kde-format
++msgid "Mark %1 of %2: %3. Space plays it, Delete keeps that part."
++msgstr "Marcação %1 de %2: %3. Espaço toca, Delete mantém esse trecho."
++
++msgid "No retake marked on the timeline"
++msgstr "Nenhuma regravação marcada na linha do tempo"
++
++msgid "This is the first retake"
++msgstr "Esta é a primeira regravação"
++
++msgid "This is the last retake"
++msgstr "Esta é a última regravação"
++
++msgid "Retake %1 of %2: %3. Space plays it, Delete keeps that part."
++msgstr "Regravação %1 de %2: %3. Espaço reproduz, Delete mantém esse trecho."
++
++msgid "◀ Retake"
++msgstr "◀ Regravação"
++
++msgid "Retake ▶"
++msgstr "Regravação ▶"
++
++msgid "Go to the previous retake (red mark)"
++msgstr "Ir para a regravação anterior (marca vermelha)"
++
++msgid "Go to the next retake (red mark): Space plays it, Delete keeps that part"
++msgstr "Ir para a próxima regravação (marca vermelha): Espaço reproduz, Delete mantém esse trecho"
++
++msgid "Whole timeline: red = retakes to review, yellow = pauses. Click a mark to go to it."
++msgstr "Linha do tempo inteira: vermelho = regravações para revisar, amarelo = pausas. Clique numa marca para ir até ela."
++
++msgid "%1 retake"
++msgid_plural "%1 retakes"
++msgstr[0] "%1 regravação"
++msgstr[1] "%1 regravações"
++
++msgid "AI Editing"
++msgstr "Edição com IA"
++
++msgid "Remove Marked Parts"
++msgstr "Remover trechos marcados"
++
++msgid "Remove Marked Retakes"
++msgstr "Remover regravações marcadas"
++
++msgid "Automatic Subtitles"
++msgstr "Legendas automáticas"
++
++msgid ""
++"Subtitles from the transcription, on the subtitle track: they follow every "
++"cut, trim and move of the clips"
++msgstr ""
++"Legendas da transcrição, na trilha de legendas: acompanham cada corte, ajuste "
++"e movimento dos clipes"
++
++msgid "The subtitle track is locked: unlock it to add the automatic subtitles"
++msgstr ""
++"A trilha de legendas está travada: destrave-a para adicionar as legendas "
++"automáticas"
++
++msgid ""
++"Automatic subtitles: they follow every cut and trim. Correct a word on the "
++"subtitle track and it stays corrected"
++msgstr ""
++"Legendas automáticas: acompanham cada corte e ajuste. Corrija uma palavra na "
++"trilha de legendas e ela continua corrigida"
++
++msgid "Automatic subtitles stopped: the subtitles stay as they are"
++msgstr "Legendas automáticas paradas: as legendas ficam como estão"
++
++msgid "Analyze the speech of:"
++msgstr "Analisar a fala de:"
++
++msgid ""
++"Uncheck the other cameras of the same take (a phone recording the same "
++"speech): they are not analyzed, and they are cut at the same moments as the "
++"main one, so they stay in sync. Kept in this project."
++msgstr ""
++"Desmarque as outras câmeras da mesma gravação (um celular gravando a mesma "
++"fala): elas não são analisadas e são cortadas nos mesmos momentos que a "
++"principal, então ficam sincronizadas. A escolha fica salva neste projeto."
++
++msgid "1. Pauses and Breaths"
++msgstr "1. Pausas e respiros"
++
++msgid "2. Retakes"
++msgstr "2. Regravações"
++
++msgid "Cut the silences, breaths and sounds between the words first"
++msgstr "Primeiro corte os silêncios, respiros e sons entre as palavras"
++
++msgid "Then review the retakes (red): stretches said again, found by repeated words or suggested by an AI agent"
++msgstr "Depois revise as regravações (vermelho): trechos ditos de novo, achados por palavras repetidas ou sugeridos por um agente de IA"
++
++msgid "In red: stretches said again (found by repeated words, or suggested by an AI agent). Go through them with ◀ Retake / Retake ▶ in the purple bar or click them on its map; Space plays, Delete keeps the stretch. The red marks you delete are remembered and not suggested again."
++msgstr "Em vermelho: trechos ditos de novo (achados por palavras repetidas ou sugeridos por um agente de IA). Percorra-os com ◀ Regravação / Regravação ▶ na barra roxa ou clique neles no mapa; Espaço reproduz, Delete mantém o trecho. As marcas vermelhas que você apagar ficam registradas e não são sugeridas de novo."
++
++msgid "No retake to review: the smart pre-edit is done"
++msgstr "Nenhuma regravação para revisar: a pré-edição inteligente terminou"
++
++msgid "%1 retake marked in red: review it (◀ Retake / Retake ▶), then remove the marked parts"
++msgid_plural "%1 retakes marked in red: review them (◀ Retake / Retake ▶), then remove the marked parts"
++msgstr[0] "%1 regravação marcada em vermelho: revise (◀ Regravação / Regravação ▶) e depois remova os trechos marcados"
++msgstr[1] "%1 regravações marcadas em vermelho: revise (◀ Regravação / Regravação ▶) e depois remova os trechos marcados"
++
++msgid "No pause marked: check the kinds to mark (Silence, Breath, Sound) and the shortest pause in the panel"
++msgstr "Nenhuma pausa marcada: confira no painel os tipos a marcar (Silêncio, Respiro, Som) e a pausa mais curta"
++
++msgid "Subtitle Options…"
++msgstr "Opções das legendas…"
++
++msgctxt "@title:window"
++msgid "Subtitle Options"
++msgstr "Opções das legendas"
++
++msgid "Shorts and Reels (large text, few words)"
++msgstr "Shorts e Reels (texto grande, poucas palavras)"
++
++msgid ""
++"The most characters of a subtitle. Automatic: 42 for the normal format, 18 "
++"for shorts and reels"
++msgstr ""
++"O máximo de caracteres de uma legenda. Automático: 42 no formato normal, 18 "
++"em shorts e reels"
++
++msgid "Characters per subtitle:"
++msgstr "Caracteres por legenda:"
++
++msgid "Highlight the word being spoken"
++msgstr "Destacar a palavra que está sendo falada"
++
++msgid ""
++"Each word turns yellow while it is spoken, in the monitor and in the "
++"rendered video"
++msgstr ""
++"Cada palavra fica amarela enquanto é falada, no monitor e no vídeo "
++"renderizado"
++
++msgid ""
++"Kept in this project. The automatic subtitles are made again with these "
++"options."
++msgstr ""
++"Fica salvo neste projeto. As legendas automáticas são refeitas com estas "
++"opções."
++
++msgid ""
++"The transcription scripts of Catavan were not found (scripts/catavan-ai/"
++"transcribe.py in the data folders of the application). The installation is "
++"incomplete."
++msgstr ""
++"Os scripts de transcrição do Catavan não foram encontrados (scripts/catavan-"
++"ai/transcribe.py nas pastas de dados do aplicativo). A instalação está "
++"incompleta."
++
++msgid "Suggestion: image"
++msgstr "Sugestão: imagem"
++
++msgid "Suggestion: video"
++msgstr "Sugestão: vídeo"
++
++msgid "Suggestion: animation"
++msgstr "Sugestão: animação"
++
++msgid "Suggestion: layout"
++msgstr "Sugestão: layout"
++
++msgid "Suggestion: sound effect"
++msgstr "Sugestão: efeito sonoro"
++
++msgid "Suggestion: music"
++msgstr "Sugestão: música"
++
++msgid "Suggestion: emotion"
++msgstr "Sugestão: emoção"
++
++msgid "Suggestion: on-screen text"
++msgstr "Sugestão: texto na tela"
++
++msgid "Place Agent Suggestions"
++msgstr "Colocar sugestões do agente"
++
++msgid ""
++"Edit suggestions of an AI agent (images, videos, animations, sound effects, "
++"music...) as colored zones on the timeline. They appear by themselves when "
++"the agent writes them; this places again those deleted"
++msgstr ""
++"Sugestões de edição de um agente de IA (imagens, vídeos, animações, efeitos "
++"sonoros, música...) como zonas coloridas na timeline. Elas aparecem sozinhas "
++"quando o agente as escreve; isto coloca de novo as que foram apagadas"
++
++msgid "Save the project first: an AI agent writes its suggestions beside it"
++msgstr ""
++"Salve o projeto primeiro: o agente de IA escreve as sugestões ao lado dele"
++
++#, kde-format
++msgid "No suggestion from an AI agent yet (%1)"
++msgstr "Nenhuma sugestão de agente de IA ainda (%1)"
++
++#, kde-format
++msgid "missing: %1"
++msgstr "falta: %1"
++
++#, kde-format
++msgid "file: %1"
++msgstr "arquivo: %1"
++
++msgid "Agent suggestions"
++msgstr "Sugestões do agente"
++
++#, kde-format
++msgid "AI agent: %1 suggestion placed on the timeline as a colored zone"
++msgid_plural "AI agent: %1 suggestions placed on the timeline as colored zones"
++msgstr[0] "Agente de IA: %1 sugestão colocada na timeline como zona colorida"
++msgstr[1] "Agente de IA: %1 sugestões colocadas na timeline como zonas coloridas"
++
++#, kde-format
++msgid "%1 not placed: its words are not on the timeline"
++msgid_plural "%1 not placed: their words are not on the timeline"
++msgstr[0] "%1 não colocada: suas palavras não estão na timeline"
++msgstr[1] "%1 não colocadas: suas palavras não estão na timeline"
++
++#. Catavan
++#, kde-format
++msgid "AI agents"
++msgstr "Agentes de IA"
++
++#. Catavan
++#, kde-format
++msgid "Resources folder:"
++msgstr "Pasta de recursos:"
++
++#. Catavan
++#, kde-format
++msgid "No folder chosen"
++msgstr "Nenhuma pasta escolhida"
++
++#. Catavan
++#, kde-format
++msgid "Choose…"
++msgstr "Escolher…"
++
++#. Catavan
++#, kde-format
++msgid "No resources folder"
++msgstr "Sem pasta de recursos"
++
++#. Catavan
++#, kde-format
++msgid ""
++"Your collection of music, sound effects, images and videos: the AI agent "
++"searches it for what to suggest. A project folder learns it at AI Editing > "
++"Prepare Folder for AI Agents."
++msgstr ""
++"Sua coleção de músicas, efeitos sonoros, imagens e vídeos: o agente de IA "
++"procura nela o que sugerir. A pasta de um projeto fica sabendo dela em "
++"Edição com IA > Preparar a pasta para agentes de IA."
++
++#. Catavan
++#, kde-format
++msgid "Resources Folder"
++msgstr "Pasta de recursos"
++
++#. Catavan
++msgid "Layout"
++msgstr "Enquadramento"
++
++#. Catavan
++msgid "Sound effect"
++msgstr "Efeito sonoro"
++
++#. Catavan
++msgid "Music"
++msgstr "Música"
++
++#. Catavan
++msgid "Emotion"
++msgstr "Emoção"
++
++#. Catavan
++msgid "AI: images and videos"
++msgstr "IA: imagens e vídeos"
++
++#. Catavan
++msgid "AI: on-screen text"
++msgstr "IA: textos na tela"
++
++#. Catavan
++msgid "AI: music"
++msgstr "IA: música"
++
++#. Catavan
++msgid "AI: sound effects"
++msgstr "IA: efeitos sonoros"
++
++#. Catavan
++msgctxt "AI suggestions, short for a toolbar button"
++msgid "AI"
++msgstr "IA"
++
++#. Catavan
++msgid "Show or hide the suggestions of the AI agent on the timeline tracks"
++msgstr "Mostrar ou ocultar as sugestões do agente de IA nas trilhas da linha do tempo"
++
++#. Catavan
++msgid ""
++"Edit suggestions of an AI agent (images, videos, animations, sound effects, "
++"music...) as colored zones on AI tracks of the timeline. They appear by "
++"themselves when the agent writes them; this shows them all and creates "
++"again the AI tracks deleted"
++msgstr ""
++"Sugestões de edição de um agente de IA (imagens, vídeos, animações, efeitos "
++"sonoros, música...) como zonas coloridas nas trilhas de IA da linha do "
++"tempo. Elas aparecem sozinhas quando o agente as escreve; isto mostra todas "
++"e cria de novo as trilhas de IA apagadas"
++
++#. Catavan
++#, kde-format
++msgid "AI agent: %1 suggestion on the AI tracks of the timeline"
++msgid_plural "AI agent: %1 suggestions on the AI tracks of the timeline"
++msgstr[0] "Agente de IA: %1 sugestão nas trilhas de IA da linha do tempo"
++msgstr[1] "Agente de IA: %1 sugestões nas trilhas de IA da linha do tempo"
++
++#. Catavan
++#, kde-format
++msgid "%1 not shown: its words are not on the timeline"
++msgid_plural "%1 not shown: their words are not on the timeline"
++msgstr[0] "%1 não mostrada: as palavras dela não estão na linha do tempo"
++msgstr[1] "%1 não mostradas: as palavras delas não estão na linha do tempo"
++
++#. Catavan
++msgid "They are hidden: the AI eye button of the timeline toolbar shows them"
++msgstr "Elas estão ocultas: o botão IA com o olho, na barra da linha do tempo, mostra"
++
++#. Catavan
++msgid "Dismiss agent suggestion"
++msgstr "Descartar sugestão do agente"
++
++#. Catavan
++msgid "Suggested cut"
++msgstr "Corte sugerido"
++
++#. Catavan
++#, kde-format
++msgid ""
++"Cut suggested by the AI agent: %1. Click to review the retakes in the Smart "
++"Pre-edit"
++msgstr ""
++"Corte sugerido pelo agente de IA: %1. Clique para revisar os retakes na "
++"Pré-edição inteligente"
++
++#. Catavan
++#, kde-format
++msgid ""
++"AI agent: %1 suggested cut (retake), in red on the timeline: click it to "
++"review"
++msgid_plural ""
++"AI agent: %1 suggested cuts (retakes), in red on the timeline: click one to "
++"review them"
++msgstr[0] ""
++"Agente de IA: %1 corte sugerido (retake), em vermelho na linha do tempo: "
++"clique nele para revisar"
++msgstr[1] ""
++"Agente de IA: %1 cortes sugeridos (retakes), em vermelho na linha do tempo: "
++"clique num deles para revisar"
++
++#. Catavan
++#: src/ui/configtimeline_ui.ui
++msgid "Show the clip frame in the project monitor while trimming or moving a clip"
++msgstr "Mostrar o quadro do clipe no monitor do projeto ao aparar ou mover um clipe"
++
++#. Catavan
++#: src/ui/configtimeline_ui.ui
++msgid ""
++"While the edge of a clip is dragged, the project monitor displays the frame "
++"at that edge instead of the video (audio keeps playing); while a clip is "
++"moved with the playback paused, it displays the frame of the clip passing the "
++"playhead"
++msgstr ""
++"Ao arrastar a borda de um clipe, o monitor do projeto mostra o quadro dessa "
++"borda no lugar do vídeo (o áudio continua tocando); ao mover um clipe com a "
++"reprodução pausada, mostra o quadro do clipe que passa pelo cursor de "
++"reprodução"
++
++#. Catavan
++#: src/kdenlivesettings.kcfg
++msgid ""
++"While trimming, the project monitor displays the frame at the dragged clip "
++"edge instead of the video (audio keeps playing); while moving a clip with the "
++"playback paused, it displays the frame of the clip under the playhead."
++msgstr ""
++"Ao aparar, o monitor do projeto mostra o quadro da borda arrastada no lugar "
++"do vídeo (o áudio continua tocando); ao mover um clipe com a reprodução "
++"pausada, mostra o quadro do clipe sob o cursor de reprodução."
++
++#. Catavan
++#: src/ui/configtimeline_ui.ui
++msgid "Volume curves on the audio tracks (V)"
++msgstr "Curvas de volume nas trilhas de áudio (V)"
++
++#. Catavan
++#: src/ui/configtimeline_ui.ui
++msgid ""
++"As in Vegas: V shows a volume line over each audio track. Double click the "
++"line to add a point, drag the points, right click for the curve type or to "
++"delete. The curve is saved as the last Volume effect of the track"
++msgstr ""
++"Como no Vegas: V mostra uma linha de volume sobre cada trilha de áudio. Duplo "
++"clique na linha adiciona um ponto, arraste os pontos, botão direito para o "
++"tipo de curva ou para apagar. A curva é salva como o último efeito Volume da "
++"trilha"
++
++#. Catavan
++#: src/mainwindow.cpp
++msgid "Show Volume Curves"
++msgstr "Mostrar curvas de volume"
++
++#. Catavan
++#: src/mainwindow.cpp
++msgctxt "@info:whatsthis"
++msgid ""
++"Shows a volume line over each audio track. Double click the line to add a "
++"point, drag the points, right click a point for the curve type or to delete "
++"it."
++msgstr ""
++"Mostra uma linha de volume sobre cada trilha de áudio. Duplo clique na linha "
++"adiciona um ponto, arraste os pontos, botão direito num ponto para o tipo de "
++"curva ou para apagá-lo."
++
++#. Catavan
++#: src/assets/keyframes/model/keyframemodel.cpp
++msgid "Quadratic In-Out"
++msgstr "Quadrático - Entrada e saída"
++
++#. Catavan
++#: src/timeline2/view/timelinecontroller.cpp
++msgid "Add volume point"
++msgstr "Adicionar ponto de volume"
++
++#. Catavan
++#: src/timeline2/view/timelinecontroller.cpp
++msgid "Move volume point"
++msgstr "Mover ponto de volume"
++
++#. Catavan
++#: src/timeline2/view/timelinecontroller.cpp
++msgid "Change volume curve"
++msgstr "Alterar curva de volume"
++
++#. Catavan
++#: src/timeline2/view/timelinecontroller.cpp
++msgid "Delete volume point"
++msgstr "Apagar ponto de volume"
++
++#. Catavan
++#: src/timeline2/view/timelinecontroller.cpp
++msgid "Remove volume curve"
++msgstr "Remover curva de volume"
++
++#. Catavan
++#: src/timeline2/view/timelinecontroller.cpp
++msgid "-inf dB"
++msgstr "-inf dB"
++
++#. Catavan
++#: src/timeline2/view/timelinecontroller.cpp
++msgid "Curve to the Next Point"
++msgstr "Curva até o próximo ponto"
++
++#. Catavan
++#: src/timeline2/view/timelinecontroller.cpp
++msgid "Smooth (Default)"
++msgstr "Suave (padrão)"
++
++#. Catavan
++#: src/timeline2/view/timelinecontroller.cpp
++msgid "Fast"
++msgstr "Rápida"
++
++#. Catavan
++#: src/timeline2/view/timelinecontroller.cpp
++msgid "Slow"
++msgstr "Lenta"
++
++#. Catavan
++#: src/timeline2/view/timelinecontroller.cpp
++msgid "Set to 0 dB"
++msgstr "Definir em 0 dB"
++
++#. Catavan
++#: src/timeline2/view/timelinecontroller.cpp
++msgid "Delete Point"
++msgstr "Apagar ponto"
++
++#. Catavan
++#: src/timeline2/view/timelinecontroller.cpp
++msgid "Add Point"
++msgstr "Adicionar ponto"
++
++#. Catavan
++#: src/timeline2/view/timelinecontroller.cpp
++msgid "Remove Volume Curve"
++msgstr "Remover curva de volume"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Could not run %1: %2"
++msgstr "Não foi possível executar %1: %2"
++
++#. Catavan
++#, kde-format
++msgid "Could not start the installer: %1"
++msgstr "Não foi possível iniciar o instalador: %1"
++
++#. Catavan
++#, kde-format
++msgid "The suggestions file could not be read: %1"
++msgstr "Não foi possível ler o arquivo de sugestões: %1"
++
++#. Catavan
++#, kde-format
++msgid "Reading the audio tracks of %1…"
++msgstr "Lendo as faixas de áudio de %1…"
++
++#. Catavan
++#, kde-format
++msgid "Could not read the audio tracks of %1"
++msgstr "Não foi possível ler as faixas de áudio de %1"
++
++#. Catavan
++#, kde-format
++msgid "Lock Volume Points to Clips"
++msgstr "Prender os pontos de volume aos clipes"
++
++#. Catavan
++#, kde-format
++msgid ""
++"Lock Volume Points to Clips: moving, trimming or rippling a clip moves the "
++"volume curve points over it"
++msgstr ""
++"Prender os pontos de volume aos clipes: mover, aparar ou deslocar um clipe "
++"com o Auto Ripple leva junto os pontos da curva de volume que estão sobre ele"
++
++#. Catavan
++#, kde-format
++msgctxt "@info:whatsthis"
++msgid ""
++"When on, the volume curve points over a clip move with it when the clip is "
++"moved, trimmed or pulled by Auto Ripple. When off, the points stay at their "
++"time."
++msgstr ""
++"Ligado, os pontos da curva de volume sobre um clipe acompanham o clipe quando "
++"ele é movido, aparado ou puxado pelo Auto Ripple. Desligado, os pontos ficam "
++"no tempo em que estão."

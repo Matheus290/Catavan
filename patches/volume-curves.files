@@ -1,0 +1,27 @@
+# Catavan: volume curves of the audio tracks, as Vegas' volume envelopes (option volumeCurves, V shows them): a line over
+# the track with points (double click adds, drag moves, right click: curve type, 0 dB, delete). Stored as the last
+# Volume effect of the track (keyframed "level"), so upstream Kdenlive plays it. Default curve: quadratic in-out.
+# The points follow the clips (Lock Volume Points to Clips), live during a drag. keyframemodel.cpp: parseAnimProperty
+# rebuilds the keyframes without an undo chain and without debug serializations (a 437 point curve took 2.3 s).
+kdenlive-26.08.2/src/core.cpp
+kdenlive-26.08.2/src/definitions.h
+kdenlive-26.08.2/src/assets/keyframes/model/keyframemodel.cpp
+kdenlive-26.08.2/src/effects/effectstack/model/effectstackmodel.hpp
+kdenlive-26.08.2/src/effects/effectstack/model/effectstackmodel.cpp
+kdenlive-26.08.2/src/timeline2/model/timelinemodel.hpp
+kdenlive-26.08.2/src/timeline2/model/timelineitemmodel.cpp
+kdenlive-26.08.2/src/timeline2/model/trackmodel.hpp
+kdenlive-26.08.2/src/timeline2/model/trackmodel.cpp
+kdenlive-26.08.2/src/timeline2/model/timelinefunctions.hpp
+kdenlive-26.08.2/src/timeline2/model/timelinefunctions.cpp
+kdenlive-26.08.2/src/timeline2/view/timelinecontroller.h
+kdenlive-26.08.2/src/timeline2/view/timelinecontroller.cpp
+kdenlive-26.08.2/src/timeline2/view/qml/Track.qml
+kdenlive-26.08.2/src/timeline2/view/qml/Timeline.qml
+kdenlive-26.08.2/src/kdenlivesettings.kcfg
+kdenlive-26.08.2/src/ui/configtimeline_ui.ui
+kdenlive-26.08.2/src/mainwindow.cpp
+kdenlive-26.08.2/src/kdenliveui.rc
+kdenlive-26.08.2/tests/vegasvolumecurvetest.cpp
+kdenlive-26.08.2/tests/CMakeLists.txt
+kdenlive-26.08.2/po/pt_BR/kdenlive.po

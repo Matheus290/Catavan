@@ -42,6 +42,7 @@ DEB_PKGS=(
   libgdk-pixbuf-2.0-dev libpango1.0-dev libjack-jackd2-dev libxml2-dev liblilv-dev ladspa-sdk
   libmovit-dev libebur128-dev libplacebo-dev librubberband-dev libsamplerate0-dev libsox-dev
   libvidstab-dev libvorbis-dev libtheora-dev libx11-dev libgl-dev libglib2.0-dev libsndfile1-dev
+  libvulkan-dev glslc spirv-headers
   librtaudio-dev libpulse-dev libasound2-dev
   ffmpeg mediainfo
   # Optional MLT modules (build.sh EXTRA_MODULES): OpenCV for the motion tracker; Glaxnimate only needs Qt
@@ -65,7 +66,7 @@ install_deb() {
 install_fedora() {
   # Fedora packages kdenlive and mlt; builddep brings exactly what they use.
   $SUDO dnf install -y dnf-plugins-core cmake ninja-build gcc-c++ git curl xz \
-    extra-cmake-modules ffmpeg-free mediainfo opencv-devel
+    extra-cmake-modules ffmpeg-free mediainfo opencv-devel vulkan-loader-devel glslc spirv-headers-devel
   $SUDO dnf builddep -y mlt kdenlive
 }
 
@@ -74,12 +75,14 @@ install_arch() {
   deps=$(LC_ALL=C pacman -Si kdenlive mlt | awk -F': ' '/^(Depends On|Make Depends)/{print $2}' \
     | tr ' ' '\n' | grep -v -e '^None$' -e '^mlt' -e '^$' | sed 's/[<>=].*//' | sort -u)
   # shellcheck disable=SC2086
-  $SUDO pacman -S --needed --noconfirm base-devel cmake ninja git curl extra-cmake-modules opencv $deps
+  $SUDO pacman -S --needed --noconfirm base-devel cmake ninja git curl extra-cmake-modules opencv \
+    vulkan-headers vulkan-icd-loader shaderc spirv-headers $deps
 }
 
 install_suse() {
   $SUDO zypper --non-interactive install -t pattern devel_basis
-  $SUDO zypper --non-interactive install cmake ninja git curl extra-cmake-modules opencv-devel
+  $SUDO zypper --non-interactive install cmake ninja git curl extra-cmake-modules opencv-devel \
+    vulkan-devel shaderc spirv-headers
   $SUDO zypper --non-interactive source-install --build-deps-only mlt kdenlive
 }
 
@@ -96,6 +99,8 @@ MSYS2_PKGS=(
   libvorbis gdk-pixbuf2 pango fontconfig libxml2 frei0r-plugins ladspa-sdk lilv libexif dlfcn rtaudio libsndfile
   mediainfo
   opencv rnnoise
+  # whisper.cpp with Vulkan (transcription on GPUs without CUDA)
+  vulkan-devel shaderc spirv-headers
   # icotool: the icon embedded in catavan.exe (without it ECM builds the executable with no icon); the installer
   icoutils nsis
 )
@@ -146,6 +151,7 @@ fetch "$KDENLIVE_URL" "$KDENLIVE_TARBALL" "$KDENLIVE_SHA256"
 fetch "$MLT_URL" "$MLT_TARBALL" "$MLT_SHA256"
 # Built by build.sh only when the system has no rnnoise package (Debian/Ubuntu)
 fetch "$RNNOISE_URL" "$RNNOISE_TARBALL" "$RNNOISE_SHA256"
+fetch "$WHISPERCPP_URL" "$WHISPERCPP_TARBALL" "$WHISPERCPP_SHA256"
 # upstream/: the original sources, which tools/make-patch.sh compares with src/
 [ -d "$HERE/upstream/kdenlive-$KDENLIVE_VERSION" ] || unpack "$KDENLIVE_TARBALL" "$HERE/upstream" "kdenlive-$KDENLIVE_VERSION"
 [ -d "$HERE/upstream/mlt-$MLT_VERSION" ] || unpack "$MLT_TARBALL" "$HERE/upstream" "mlt-$MLT_VERSION"

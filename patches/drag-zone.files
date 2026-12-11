@@ -1,6 +1,9 @@
 # Catavan: dragging in an empty part of the timeline sets the zone, from the press to the release, as in Vegas.
-# Option dragSetsZone. Several files also carry other features.
+# The zone is drawn as a blue area over every track (hidden in the pause pre-edit); a click without drag clears it; a double click on a clip sets it to the clip;
+# new sequences start without a zone. Option dragSetsZone. Several files also carry other features.
 kdenlive-26.08.2/src/kdenlivesettings.kcfg
 kdenlive-26.08.2/src/ui/configtimeline_ui.ui
 kdenlive-26.08.2/src/timeline2/view/qml/Timeline.qml
 kdenlive-26.08.2/po/pt_BR/kdenlive.po
+kdenlive-26.08.2/src/timeline2/view/qml/Ruler.qml
+kdenlive-26.08.2/src/project/projectmanager.cpp

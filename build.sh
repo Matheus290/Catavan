@@ -2,7 +2,7 @@
 # build.sh — builds MLT, the WSOLA command line tool and Catavan (against the local MLT) and starts Catavan.
 #
 #   ./build.sh                 builds everything and starts Catavan
-#   ./build.sh mlt cli ...     builds only the given parts (mlt, cli, kdenlive = Catavan), without starting
+#   ./build.sh mlt cli ...     builds only the given parts (mlt, cli, whisper, kdenlive = Catavan), without starting
 #   ./build.sh run             only starts the already built Catavan
 #   ./build.sh -- <args>       passes <args> to Catavan (for example a .kdenlive project)
 #   ./build.sh --no-run        builds everything without starting
@@ -33,6 +33,8 @@ EXTRA_MODULES="${EXTRA_MODULES:-1}"
 
 MLT_SRC="$HERE/src/mlt-$MLT_VERSION"
 KDENLIVE_SRC="$HERE/src/kdenlive-$KDENLIVE_VERSION"
+EXE=""
+[ -z "${MSYSTEM:-}" ] || EXE=".exe"
 
 log() { printf '\033[1;32m[build]\033[0m %s\n' "$*"; }
 die() { printf '\033[1;31m[build]\033[0m %s\n' "$*" >&2; exit 1; }
@@ -46,13 +48,13 @@ while [ $# -gt 0 ]; do
     --) app_args=("$@"); break ;;
     --no-run) run=0 ;;
     --clean)  rm -rf "$BUILD" "$PREFIX" ;;
-    mlt|cli|kdenlive) targets+=("$arg"); run=0 ;;
+    mlt|cli|whisper|kdenlive) targets+=("$arg"); run=0 ;;
     run)      targets=(none) ;;
     -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
     *) die "unknown argument: $arg" ;;
   esac
 done
-[ ${#targets[@]} -gt 0 ] || targets=(mlt cli kdenlive)
+[ ${#targets[@]} -gt 0 ] || targets=(mlt cli whisper kdenlive)
 
 [ -d "$MLT_SRC" ] && [ -d "$KDENLIVE_SRC" ] || die "Sources missing; run ./setup.sh first."
 
@@ -154,6 +156,32 @@ build_cli() {
   cmake_build wsola-cli "$HERE/tools/wsola-cli" -DWSOLA_DIR="$MLT_SRC/src/modules/wsola"
 }
 
+# whisper-cli (whisper.cpp with Vulkan) next to catavan: transcription on GPUs without CUDA. Static, so the only thing
+# it loads at run time is the Vulkan loader of the graphics driver. Skipped, with a note, without the Vulkan tools.
+build_whisper() {
+  local tarball="$CACHE/downloads/$WHISPERCPP_TARBALL" src="$BUILD/whisper.cpp-src"
+  [ -f "$tarball" ] || die "$WHISPERCPP_TARBALL missing; run ./setup.sh"
+  if ! command -v glslc > /dev/null; then
+    log "Skipping whisper.cpp: glslc (shaderc) is missing; run ./setup.sh for transcription on GPUs without CUDA"
+    return
+  fi
+  if [ "$(cat "$src/.version" 2>/dev/null)" != "$WHISPERCPP_VERSION" ]; then
+    rm -rf "$src"
+    mkdir -p "$src"
+    tar -xf "$tarball" -C "$src" --strip-components=1
+    printf '%s' "$WHISPERCPP_VERSION" > "$src/.version"
+  fi
+  local dir="$BUILD/whisper.cpp"
+  if [ ! -f "$dir/build.ninja" ]; then
+    log "Configuring whisper.cpp $WHISPERCPP_VERSION (Vulkan)"
+    cmake -S "$src" -B "$dir" -G Ninja -DCMAKE_BUILD_TYPE=Release -DGGML_VULKAN=ON -DGGML_NATIVE=OFF \
+      -DBUILD_SHARED_LIBS=OFF -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_SERVER=OFF > /dev/null
+  fi
+  log "Building whisper.cpp"
+  cmake --build "$dir" --target whisper-cli --parallel "$JOBS"
+  [ "${NO_INSTALL:-0}" = 1 ] || install -Dm755 "$dir/bin/whisper-cli$EXE" "$PREFIX/bin/whisper-cli$EXE"
+}
+
 build_kdenlive() {
   [ -f "$PREFIX/lib/cmake/Mlt7/Mlt7Config.cmake" ] || die "Local MLT not installed; run ./build.sh mlt"
   local platform=()
@@ -168,6 +196,7 @@ for t in "${targets[@]}"; do
   case "$t" in
     mlt) build_mlt ;;
     cli) build_cli ;;
+    whisper) build_whisper ;;
     kdenlive) build_kdenlive ;;
   esac
 done

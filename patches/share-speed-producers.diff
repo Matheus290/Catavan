@@ -10,7 +10,19 @@
      </entry>
  
      <entry name="renderInterp" type="String">
-@@ -427,6 +428,151 @@
+@@ -407,6 +408,11 @@
+       <default>true</default>
+     </entry>
+ 
++    <entry name="thumbsOnWideClipsOnly" type="Bool">
++      <label>Skip video thumbnails on timeline clips narrower than one thumbnail.</label>
++      <default>true</default>
++    </entry>
++
+     <entry name="audiothumbnails" type="Bool">
+       <label>Display audio thumbnails in timeline.</label>
+       <default>true</default>
+@@ -427,6 +433,264 @@
        <default>true</default>
      </entry>
  
@@ -54,6 +66,11 @@
 +      <default>true</default>
 +    </entry>
 +
++    <entry name="autoRippleSync" type="Bool">
++      <label>Auto Ripple keeps grouped clips in sync: when pulling back, the tracks holding clips of the same group move together, as far as the free space of all of them allows (otherwise each track moves alone).</label>
++      <default>true</default>
++    </entry>
++
 +    <entry name="groupTrimPush" type="Bool">
 +      <label>Trimming a grouped clip: grouped clips whose edge is reached are pushed along, and stop at the end of their material.</label>
 +      <default>true</default>
@@ -69,6 +86,11 @@
 +      <default>false</default>
 +    </entry>
 +
++    <entry name="freeTrackLayout" type="Bool">
++      <label>Video and audio tracks can be placed in any order; an audio/video clip dropped on a video track puts its audio on the free audio tracks right below it, creating the missing ones.</label>
++      <default>true</default>
++    </entry>
++
 +    <entry name="dropPushesClips" type="Bool">
 +      <label>Dropping a clip from the bin where there is no room pushes the following clips.</label>
 +      <default>true</default>
@@ -80,7 +102,7 @@
 +    </entry>
 +
 +    <entry name="ungroupSelectedOnly" type="Bool">
-+      <label>Ungroup takes only the clicked clips out of their group; the other clips stay grouped.</label>
++      <label>Flat groups: grouping joins the existing groups in one group, and Ungroup takes only the clicked clips out of their group; the other clips stay grouped.</label>
 +      <default>true</default>
 +    </entry>
 +
@@ -90,8 +112,23 @@
 +    </entry>
 +
 +    <entry name="vegasShortcuts" type="Bool">
-+      <label>Vegas shortcuts: M adds a timeline marker, G groups, Ctrl+L toggles Auto Ripple (needs restart).</label>
++      <label>Vegas shortcuts: M adds a timeline marker, G groups, Ctrl+L toggles Auto Ripple, Shift+V / Shift+B insert / overwrite the clip zone (needs restart).</label>
 +      <default>true</default>
++    </entry>
++
++    <entry name="volumeCurves" type="Bool">
++      <label>Catavan: volume curves of the audio tracks, drawn over the track (V shows or hides them).</label>
++      <default>true</default>
++    </entry>
++
++    <entry name="volumeCurvesFollowClips" type="Bool">
++      <label>Catavan: the volume curve points move with the clips under them (Lock Volume Points to Clips).</label>
++      <default>true</default>
++    </entry>
++
++    <entry name="showVolumeCurves" type="Bool">
++      <label>Catavan: the volume curves of the audio tracks are shown (toggled with V).</label>
++      <default>false</default>
 +    </entry>
 +
 +    <entry name="hwDecodingAutoChecked" type="Bool">
@@ -134,6 +171,11 @@
 +      <default>true</default>
 +    </entry>
 +
++    <entry name="crossfadeOverlapMark" type="Int">
++      <label>While dragging, an X marks the overlap of the clips: 0 never, 1 only on a new overlap, 2 always (also over a crossfade the clips already have).</label>
++      <default>2</default>
++    </entry>
++
 +    <entry name="monitorSpeedSlider" type="Bool">
 +      <label>Playback speed slider in the status bar, with audio at speeds up to 4x (needs restart).</label>
 +      <default>true</default>
@@ -142,6 +184,89 @@
 +    <entry name="monitorPlaybackSpeed" type="Double">
 +      <label>Speed used when playing the monitors.</label>
 +      <default>1.0</default>
++    </entry>
++
++    <entry name="pauseTools" type="Bool">
++      <label>Pause detection: mark the pauses of the speech on the timeline clips and remove the marked parts (uses the word-level transcription).</label>
++      <default>true</default>
++    </entry>
++
++    <entry name="aiDataDir" type="Path">
++      <label>AI data folder: Python environment, models and caches of the transcription (empty: the application data folder).</label>
++      <default></default>
++    </entry>
++    <entry name="aiResourcesDir" type="Path">
++      <label>Resources folder (music, sound effects, images, videos) the AI agent searches for its suggestions.</label>
++      <default></default>
++    </entry>
++    <entry name="aiSuggestionsVisible" type="Bool">
++      <label>Show the AI agent suggestions on the timeline tracks.</label>
++      <default>true</default>
++    </entry>
++
++    <entry name="aiModel" type="String">
++      <label>Whisper model of the AI transcription (empty: large-v3-turbo on the GPU, medium on the CPU).</label>
++      <default></default>
++    </entry>
++
++    <entry name="aiDevice" type="String">
++      <label>Where the AI transcription runs: auto, cuda or cpu.</label>
++      <default>auto</default>
++    </entry>
++
++    <entry name="aiLanguage" type="String">
++      <label>Language code of the AI transcription (empty: detected).</label>
++      <default></default>
++    </entry>
++
++    <entry name="aiGlossaries" type="StringList">
++      <label>Glossary files of the AI transcription (one term per line, or "wrong -> right").</label>
++      <default></default>
++    </entry>
++
++    <entry name="pauseMinDuration" type="Double">
++      <label>Pauses shorter than this (seconds) are not marked.</label>
++      <default>0.3</default>
++    </entry>
++
++    <entry name="pauseMaxDuration" type="Double">
++      <label>Pauses longer than this (seconds) get the review color (they are removed too).</label>
++      <default>4.0</default>
++    </entry>
++
++    <entry name="pauseMarginAfter" type="Double">
++      <label>Time kept after the speech that ends before a marked pause (seconds), so the last word is not cut abruptly.</label>
++      <default>0.08</default>
++    </entry>
++
++    <entry name="pauseMarginBefore" type="Double">
++      <label>Time kept before the speech that starts after a marked pause (seconds).</label>
++      <default>0.0</default>
++    </entry>
++
++    <entry name="pauseSilenceDb" type="Double">
++      <label>The edges of a pause are this many dB below the voice level: less finds more pauses, closer to the speech.</label>
++      <default>24.0</default>
++    </entry>
++
++    <entry name="pauseMarkSilence" type="Bool">
++      <label>Mark silent pauses.</label>
++      <default>true</default>
++    </entry>
++
++    <entry name="pauseMarkBreath" type="Bool">
++      <label>Mark pauses that hold a breath.</label>
++      <default>true</default>
++    </entry>
++
++    <entry name="pauseMarkSound" type="Bool">
++      <label>Mark pauses that hold a sound as loud as the voice (laugh, cough, filler, or speech the recognizer missed).</label>
++      <default>false</default>
++    </entry>
++
++    <entry name="pauseMarkRetakes" type="Bool">
++      <label>Mark in red the retakes (a stretch said again right after) and the cuts suggested by an AI agent.</label>
++      <default>true</default>
 +    </entry>
 +
 +    <entry name="monitorSpeedPreservePitch" type="Bool">
@@ -155,14 +280,14 @@
 +    </entry>
 +
 +    <entry name="trimEdgePreview" type="Bool">
-+      <label>While trimming, the project monitor displays the frame at the dragged clip edge instead of the video (audio keeps playing).</label>
++      <label>While trimming, the project monitor displays the frame at the dragged clip edge instead of the video (audio keeps playing); while moving a clip with the playback paused, it displays the frame of the clip under the playhead.</label>
 +      <default>true</default>
 +    </entry>
 +
      <entry name="normalizechannels" type="Bool">
        <label>Normalize audio channels in thumbnails.</label>
        <default>true</default>
-@@ -451,7 +597,8 @@
+@@ -451,7 +715,8 @@
  
      <entry name="pauseonseek" type="Bool">
        <label>Pause playback when seeking.</label>
@@ -172,7 +297,7 @@
      </entry>
  
      <entry name="rewindOnStop" type="Bool">
-@@ -672,7 +819,7 @@
+@@ -672,7 +937,7 @@
      </entry>
  
      <entry name="kdenliverendererpath" type="Path">
@@ -181,7 +306,7 @@
        <default></default>
      </entry>
  
-@@ -723,13 +870,14 @@
+@@ -723,13 +988,14 @@
      </entry>
  
      <entry name="maxcachesize" type="Int">
@@ -198,7 +323,7 @@
      </entry>
  
      <entry name="usePowerManagement" type="Bool">
-@@ -738,7 +886,7 @@
+@@ -738,7 +1004,7 @@
      </entry>
  
      <entry name="lastCacheCheck" type="DateTime">
@@ -207,7 +332,7 @@
        <default></default>
      </entry>
  
-@@ -1109,7 +1257,8 @@
+@@ -1109,7 +1375,8 @@
  
      <entry name="timelinemousezoomonplayhead" type="Bool">
        <label>Mouse zoom on timeline based on playhead position, not mouse position.</label>
@@ -217,7 +342,7 @@
      </entry>
  
      <entry name="transitionfollowcursor" type="Bool">
-@@ -1480,15 +1629,15 @@
+@@ -1480,15 +1747,15 @@
        <default>true</default>
      </entry>
      <entry name="lastSeenVersionMajor" type="Int">
@@ -238,7 +363,7 @@
  
 --- a/kdenlive-26.08.2/src/ui/configtimeline_ui.ui
 +++ b/kdenlive-26.08.2/src/ui/configtimeline_ui.ui
-@@ -234,6 +234,263 @@
+@@ -234,6 +234,330 @@
      </widget>
     </item>
     <item row="22" column="0">
@@ -261,10 +386,10 @@
 +   <item row="23" column="1">
 +    <widget class="QCheckBox" name="kcfg_trimEdgePreview">
 +     <property name="toolTip">
-+      <string>While the edge of a clip is dragged, the project monitor displays the frame at that edge instead of the video; audio keeps playing</string>
++      <string>While the edge of a clip is dragged, the project monitor displays the frame at that edge instead of the video (audio keeps playing); while a clip is moved with the playback paused, it displays the frame of the clip passing the playhead</string>
 +     </property>
 +     <property name="text">
-+      <string>Show the edge frame in the project monitor while trimming a clip</string>
++      <string>Show the clip frame in the project monitor while trimming or moving a clip</string>
 +     </property>
 +    </widget>
 +   </item>
@@ -379,14 +504,61 @@
 +    </widget>
 +   </item>
 +   <item row="35" column="1">
-+    <widget class="QCheckBox" name="kcfg_overlapCrossfade">
-+     <property name="toolTip">
-+      <string>Dragging a clip over the start or end of another clip on the same track overlaps them and creates a crossfade (mix) as long as the overlap; dragging it away removes the crossfade</string>
-+     </property>
-+     <property name="text">
-+      <string>Overlapping clips creates a crossfade</string>
-+     </property>
-+    </widget>
++    <layout class="QVBoxLayout" name="crossfadeLayout">
++     <item>
++      <widget class="QCheckBox" name="kcfg_overlapCrossfade">
++       <property name="toolTip">
++        <string>Dragging a clip over the start or end of another clip on the same track overlaps them and creates a crossfade (mix) as long as the overlap; dragging it away removes the crossfade</string>
++       </property>
++       <property name="text">
++        <string>Overlapping clips creates a crossfade</string>
++       </property>
++      </widget>
++     </item>
++     <item>
++      <layout class="QHBoxLayout" name="crossfadeMarkLayout">
++       <item>
++        <widget class="QLabel" name="crossfadeMarkLabel">
++         <property name="text">
++          <string>Show the X of the overlap while dragging:</string>
++         </property>
++         <property name="buddy">
++          <cstring>kcfg_crossfadeOverlapMark</cstring>
++         </property>
++        </widget>
++       </item>
++       <item>
++        <widget class="QComboBox" name="kcfg_crossfadeOverlapMark">
++         <property name="toolTip">
++          <string>While a clip is dragged, an X (the clip before fades out, the dragged one fades in) marks where the clips overlap. "When an overlap starts" shows it only on a new overlap; "Always" shows it over the crossfades the clips already have too</string>
++         </property>
++         <item>
++          <property name="text">
++           <string>Never</string>
++          </property>
++         </item>
++         <item>
++          <property name="text">
++           <string>When an overlap starts</string>
++          </property>
++         </item>
++         <item>
++          <property name="text">
++           <string>Always</string>
++          </property>
++         </item>
++        </widget>
++       </item>
++       <item>
++        <spacer name="crossfadeMarkSpacer">
++         <property name="orientation">
++          <enum>Qt::Orientation::Horizontal</enum>
++         </property>
++        </spacer>
++       </item>
++      </layout>
++     </item>
++    </layout>
 +   </item>
 +   <item row="36" column="1">
 +    <widget class="QCheckBox" name="kcfg_timelinemousezoomonplayhead">
@@ -411,10 +583,10 @@
 +   <item row="38" column="1">
 +    <widget class="QCheckBox" name="kcfg_ungroupSelectedOnly">
 +     <property name="toolTip">
-+      <string>Ungroup takes only the clicked clip (with its audio or video) out of its group and the other clips stay grouped; Ctrl+click (Shift+click without the Vegas selection) picks more clips, Alt+click picks a single item. Unchecked, Ungroup dissolves the whole group</string>
++      <string>Flat groups, as in Vegas: grouping clips that are already in a group joins them all in one group, and Ungroup takes only the clicked clip out of its group (even the video of a clip with audio) while the other clips stay grouped; Ctrl+click (Shift+click without the Vegas selection) picks more clips, Alt+click picks a single item. Unchecked, groups nest inside groups and Ungroup dissolves the whole group</string>
 +     </property>
 +     <property name="text">
-+      <string>Ungroup removes only the clicked clip from its group</string>
++      <string>Flat groups: Ungroup removes only the clicked clip from its group</string>
 +     </property>
 +    </widget>
 +   </item>
@@ -431,10 +603,10 @@
 +   <item row="40" column="1">
 +    <widget class="QCheckBox" name="kcfg_vegasShortcuts">
 +     <property name="toolTip">
-+      <string>As in Vegas: M adds or removes a timeline marker, G groups the selected clips (Ctrl+G still works) and Ctrl+L toggles Auto Ripple. Takes effect after a restart</string>
++      <string>As in Vegas: M adds or removes a timeline marker, G groups the selected clips (Ctrl+G still works) Ctrl+L toggles Auto Ripple and Shift+V / Shift+B insert / overwrite the bin clip zone (V and B in Kdenlive). Takes effect after a restart</string>
 +     </property>
 +     <property name="text">
-+      <string>Vegas shortcuts: M marker, G group, Ctrl+L Auto Ripple</string>
++      <string>Vegas shortcuts: M marker, G group, Ctrl+L Auto Ripple, Shift+V/B insert</string>
 +     </property>
 +    </widget>
 +   </item>
@@ -498,11 +670,31 @@
 +     </property>
 +    </widget>
 +   </item>
-+   <item row="47" column="0">
++   <item row="47" column="1">
++    <widget class="QCheckBox" name="kcfg_freeTrackLayout">
++     <property name="toolTip">
++      <string>Video and audio tracks keep the order you give them and can be mixed freely (Add Track and Move Track Up/Down accept any position). Dropping a clip with audio on a video track puts each audio stream on the audio tracks right below it, skipping those with a clip in the way, and creates the missing audio tracks</string>
++     </property>
++     <property name="text">
++      <string>Free track layout (audio tracks below each video track)</string>
++     </property>
++    </widget>
++   </item>
++   <item row="48" column="1">
++    <widget class="QCheckBox" name="kcfg_volumeCurves">
++     <property name="toolTip">
++      <string>As in Vegas: V shows a volume line over each audio track. Double click the line to add a point, drag the points, right click for the curve type or to delete. The curve is saved as the last Volume effect of the track</string>
++     </property>
++     <property name="text">
++      <string>Volume curves on the audio tracks (V)</string>
++     </property>
++    </widget>
++   </item>
++   <item row="49" column="0">
      <spacer name="verticalSpacer">
       <property name="orientation">
        <enum>Qt::Orientation::Vertical</enum>
-@@ -304,6 +561,31 @@
+@@ -304,6 +628,34 @@
    <tabstop>kcfg_multistream</tabstop>
    <tabstop>kcfg_multistream_checktrack</tabstop>
    <tabstop>kcfg_uiDebugMode</tabstop>
@@ -515,11 +707,13 @@
 +  <tabstop>kcfg_markersKeepPlayhead</tabstop>
 +  <tabstop>kcfg_autoRippleTool</tabstop>
 +  <tabstop>kcfg_dropPushesClips</tabstop>
++  <tabstop>kcfg_freeTrackLayout</tabstop>
 +  <tabstop>kcfg_monitorSpeedSlider</tabstop>
 +  <tabstop>kcfg_rippleTrimLive</tabstop>
 +  <tabstop>kcfg_groupTrimPush</tabstop>
 +  <tabstop>kcfg_wheelZoomsTimeline</tabstop>
 +  <tabstop>kcfg_overlapCrossfade</tabstop>
++  <tabstop>kcfg_crossfadeOverlapMark</tabstop>
 +  <tabstop>kcfg_timelinemousezoomonplayhead</tabstop>
 +  <tabstop>kcfg_scrollReleasesPlayhead</tabstop>
 +  <tabstop>kcfg_ungroupSelectedOnly</tabstop>
@@ -531,6 +725,7 @@
 +  <tabstop>kcfg_shareSpeedProducers</tabstop>
 +  <tabstop>kcfg_vegasSelection</tabstop>
 +  <tabstop>kcfg_dragSetsZone</tabstop>
++  <tabstop>kcfg_volumeCurves</tabstop>
   </tabstops>
   <resources/>
   <connections>
@@ -730,7 +925,18 @@
                  }
                  m_effectStack->loadService(m_timewarpProducers.at(clipId));
                  return {master, true};
-@@ -2269,7 +2356,10 @@
+@@ -2179,7 +2266,9 @@
+     QString audioPath = thumbFolder.absoluteFilePath(clipHash);
+     audioPath.append(QLatin1Char('_') + QString::number(stream));
+     int roundedFps = int(pCore->getCurrentFps());
+-    audioPath.append(QStringLiteral("_%1_audio.dat").arg(roundedFps));
++    // Catavan: "_audio2" since the levels start where MLT starts the clip (first video timestamp), so waveforms cached
++    // with the old start are computed again
++    audioPath.append(QStringLiteral("_%1_audio2.dat").arg(roundedFps));
+     return audioPath;
+ }
+ 
+@@ -2269,7 +2358,10 @@
          if (info.speed != 1.) {
              if (m_timewarpProducers.count(clipId) == 0) {
                  m_timewarpProducers[clipId] = service;
@@ -742,7 +948,7 @@
              }
          } else {
              int hasAudio = service->get_int("set.test_audio") == 0;
-@@ -2362,8 +2452,7 @@
+@@ -2362,8 +2454,7 @@
          m_AudioUsage--;
      }
      if (info.speed != 1. && m_timewarpProducers.count(clipId) > 0) {
@@ -752,7 +958,7 @@
      } else {
          if (!audioClip && m_videoProducers.count(info.trackId) > 0) {
              m_effectStack->removeService(m_videoProducers[info.trackId]);
-@@ -2479,6 +2568,7 @@
+@@ -2479,6 +2570,7 @@
          m_videoProducers.clear();
          removeSequenceWarpResources();
          m_timewarpProducers.clear();
@@ -760,7 +966,7 @@
          return true;
      };
      operation();
-@@ -2591,6 +2681,7 @@
+@@ -2591,6 +2683,7 @@
      m_videoProducers.clear();
      removeSequenceWarpResources();
      m_timewarpProducers.clear();
@@ -870,7 +1076,26 @@
                                         bool timeremap)
  {
      // We require that the producer is not in the track when we refresh the producer, because otherwise the modification will not be propagated. Remove the clip
-@@ -925,7 +954,8 @@
+@@ -892,6 +921,9 @@
+     QString remapMap;
+     int remapPitch = 0;
+     QString remapBlend;
++    // Catavan: pitch algorithm and speed ramp of the time remap (TimelineFunctions::requestSpeedRamp)
++    QByteArray remapMethod;
++    QByteArray remapRamp;
+     if (m_hasTimeRemap) {
+         if (m_producer->parent().type() == mlt_service_chain_type) {
+             Mlt::Chain fromChain(m_producer->parent());
+@@ -907,6 +939,8 @@
+                         remapMap = fromLink->get("time_map");
+                         remapPitch = fromLink->get_int("pitch");
+                         remapBlend = fromLink->get("image_mode");
++                        remapMethod = fromLink->get("pitch_method");
++                        remapRamp = fromLink->get("catavan_ramp");
+                         break;
+                     }
+                 }
+@@ -925,7 +959,8 @@
  
      std::shared_ptr<ProjectClip> binClip = pCore->projectItemModel()->getClipByBinID(m_binClipId);
      // Q_ASSERT(binClip->statusReady());
@@ -880,7 +1105,20 @@
      int length = m_producer->get_int("length");
      m_producer = std::move(binProducer);
      if (m_endlessResize && m_producer->parent().get_length() < length) {
-@@ -964,9 +994,9 @@
+@@ -956,6 +991,12 @@
+                         fromLink->set("time_map", remapMap.toUtf8().constData());
+                         fromLink->set("pitch", remapPitch);
+                         fromLink->set("image_mode", remapBlend.toUtf8().constData());
++                        if (!remapMethod.isEmpty()) {
++                            fromLink->set("pitch_method", remapMethod.constData());
++                        }
++                        if (!remapRamp.isEmpty()) {
++                            fromLink->set("catavan_ramp", remapRamp.constData());
++                        }
+                         break;
+                     }
+                 }
+@@ -964,9 +1005,9 @@
      }
      if (hasPitch) {
          // Check if pitch shift is enabled
@@ -892,7 +1130,7 @@
      }
      // replant effect stack in updated service
      int activeEffect = m_effectStack->getActiveEffect();
-@@ -984,9 +1014,9 @@
+@@ -984,9 +1025,9 @@
      if (trackId == -1) {
          trackId = m_currentTrackId;
      }
@@ -904,7 +1142,21 @@
      }
      int stream = m_producer->parent().get_int("audio_index");
      if (m_producer->property_exists("kdenlive:audio_index")) {
-@@ -1062,7 +1092,7 @@
+@@ -1016,6 +1057,13 @@
+                         remapProperties.insert(QStringLiteral("time_map"), fromLink->get("time_map"));
+                         remapProperties.insert(QStringLiteral("pitch"), fromLink->get("pitch"));
+                         remapProperties.insert(QStringLiteral("image_mode"), fromLink->get("image_mode"));
++                        // Catavan: pitch algorithm and speed ramp come back with the undo
++                        if (fromLink->get("pitch_method")) {
++                            remapProperties.insert(QStringLiteral("pitch_method"), fromLink->get("pitch_method"));
++                        }
++                        if (fromLink->get("catavan_ramp")) {
++                            remapProperties.insert(QStringLiteral("catavan_ramp"), fromLink->get("catavan_ramp"));
++                        }
+                         break;
+                     }
+                 }
+@@ -1062,7 +1110,7 @@
      };
  }
  
@@ -913,7 +1165,7 @@
  {
      if (m_endlessResize) {
          // no timewarp for endless producers
-@@ -1084,7 +1114,7 @@
+@@ -1084,7 +1132,7 @@
      } else if (previousSpeed < 0) {
          revertSpeed = true;
      }
@@ -922,7 +1174,7 @@
      int audioStream = getIntProperty(QStringLiteral("audio_index"));
      auto operation = useTimewarpProducer_lambda(speed, audioStream, pitchCompensate);
      auto reverse = useTimewarpProducer_lambda(previousSpeed, audioStream, hasPitch);
-@@ -1132,7 +1162,7 @@
+@@ -1132,7 +1180,7 @@
      return false;
  }
  
@@ -931,7 +1183,26 @@
  {
      QWriteLocker locker(&m_lock);
      return [speed, stream, pitchCompensate, this]() {
-@@ -1409,7 +1439,7 @@
+@@ -1390,7 +1438,8 @@
+     container.setAttribute(QStringLiteral("state"), m_currentState);
+     container.setAttribute(QStringLiteral("playlist"), m_subPlaylistIndex);
+     if (auto ptr = m_parent.lock()) {
+-        int trackId = ptr->getTrackPosition(m_currentTrackId);
++        // Catavan: clipboard positions (audio tracks counted below the video tracks, as the paste expects)
++        int trackId = ptr->getClipboardTrackPosition(m_currentTrackId);
+         container.setAttribute(QStringLiteral("track"), trackId);
+         if (ptr->isAudioTrack(getCurrentTrackId())) {
+             container.setAttribute(QStringLiteral("audioTrack"), 1);
+@@ -1398,7 +1447,7 @@
+             if (partner != -1) {
+                 int mirrorId = ptr->getMirrorVideoTrackId(m_currentTrackId);
+                 if (mirrorId > -1) {
+-                    mirrorId = ptr->getTrackPosition(mirrorId);
++                    mirrorId = ptr->getClipboardTrackPosition(mirrorId);
+                 }
+                 container.setAttribute(QStringLiteral("mirrorTrack"), mirrorId);
+             } else {
+@@ -1409,7 +1458,7 @@
      container.setAttribute(QStringLiteral("speed"), QString::number(m_speed, 'f'));
      container.setAttribute(QStringLiteral("audioStream"), getIntProperty(QStringLiteral("audio_index")));
      if (!qFuzzyCompare(m_speed, 1.)) {
@@ -942,21 +1213,37 @@
          if (m_producer->parent().type() == mlt_service_chain_type) {
 --- a/kdenlive-26.08.2/tests/CMakeLists.txt
 +++ b/kdenlive-26.08.2/tests/CMakeLists.txt
-@@ -39,6 +39,11 @@
+@@ -39,6 +39,18 @@
      treetest.cpp
      trimmingtest.cpp
      utilstest.cpp
 +    vegasrippletest.cpp
++    vegasdragtest.cpp
 +    vegascrossfadetest.cpp
 +    vegasgrouptest.cpp
 +    vegasselectiontest.cpp
 +    vegasspeedtest.cpp
++    vegasspeedramptest.cpp
++    vegaspausecuttest.cpp
++    vegaspausezonetest.cpp
++    vegastracklayouttest.cpp
++    vegaspastetest.cpp
++    vegasvolumecurvetest.cpp
  )
  
  include(ECMAddTests)
 --- a/kdenlive-26.08.2/tests/test_utils.hpp
 +++ b/kdenlive-26.08.2/tests/test_utils.hpp
-@@ -124,6 +124,8 @@
+@@ -96,6 +96,8 @@
+     static QString createProducer(Mlt::Profile &prof, std::string color, std::shared_ptr<ProjectItemModel> binModel, int length = 20, bool limited = true);
+ 
+     static QString createProducerWithSound(Mlt::Profile &prof, std::shared_ptr<ProjectItemModel> binModel, int length = 10);
++    /** @brief Catavan: adds the file to the bin, returns its bin id (empty if MLT cannot open it) */
++    static QString createFileProducer(Mlt::Profile &prof, std::shared_ptr<ProjectItemModel> binModel, const QString &path);
+ 
+     static QString createTextProducer(Mlt::Profile &prof, std::shared_ptr<ProjectItemModel> binModel, const QString &xmldata, const QString &clipname,
+                                       int length = 10);
+@@ -124,6 +126,8 @@
      static int downLinks(std::shared_ptr<TimelineItemModel> timeline, int gid);
      static int downLinksSize(std::shared_ptr<TimelineItemModel> timeline);
      static std::shared_ptr<ClipModel> getClipPtr(std::shared_ptr<TimelineItemModel> timeline, int clipId);
@@ -967,7 +1254,28 @@
      static bool removeAllKeyframes(std::shared_ptr<KeyframeModel> model);
 --- a/kdenlive-26.08.2/tests/test_utils.cpp
 +++ b/kdenlive-26.08.2/tests/test_utils.cpp
-@@ -209,6 +209,11 @@
+@@ -53,6 +53,20 @@
+     return binId;
+ }
+ 
++QString KdenliveTests::createFileProducer(Mlt::Profile &prof, std::shared_ptr<ProjectItemModel> binModel, const QString &path)
++{
++    std::shared_ptr<Mlt::Producer> producer = std::make_shared<Mlt::Producer>(prof, path.toUtf8().constData());
++    if (!producer->is_valid()) {
++        return QString();
++    }
++    QString binId = QString::number(binModel->getFreeClipId());
++    auto binClip = ProjectClip::construct(binId, QIcon(), binModel, producer);
++    Fun undo = []() { return true; };
++    Fun redo = []() { return true; };
++    REQUIRE(binModel->addItem(binClip, binModel->getRootFolder()->clipId(), undo, redo));
++    return binId;
++}
++
+ QString KdenliveTests::createAVProducer(Mlt::Profile &prof, std::shared_ptr<ProjectItemModel> binModel)
+ {
+     std::shared_ptr<Mlt::Producer> producer =
+@@ -209,6 +223,11 @@
      return timeline->getClipPtr(clipId);
  }
  
@@ -1506,7 +1814,17 @@
  "Apenas para usuários avançados, pois você terá que configurar tudo "
  "corretamente por conta própria."
  
-@@ -47932,3 +47932,508 @@
+@@ -45557,9 +45557,6 @@
+ #~ msgid "track"
+ #~ msgstr "faixa"
+ 
+-#~ msgid "Check"
+-#~ msgstr "Caixa de seleção"
+-
+ #~ msgid "Show video thumbnails"
+ #~ msgstr "Mostrar miniaturas de vídeo"
+ 
+@@ -47932,3 +47929,1889 @@
  #~ msgctxt "@action:button"
  #~ msgid "Confirm"
  #~ msgstr "Confirmar"
@@ -1540,6 +1858,36 @@
 +msgctxt "@option Catavan auto ripple mode"
 +msgid "Clips and Markers"
 +msgstr "Clipes e marcadores"
++
++#. Catavan
++#: src/mainwindow.cpp
++msgctxt "@option Catavan auto ripple mode"
++msgid "Keep Sync"
++msgstr "Manter sincronia"
++
++#. Catavan
++#: src/mainwindow.cpp
++msgctxt "@option Catavan auto ripple mode"
++msgid "Each Track Alone"
++msgstr "Somente a trilha"
++
++#. Catavan
++#: src/mainwindow.cpp
++msgctxt "@info:tooltip Catavan"
++msgid "Clips grouped with the pulled clips move along, as far as the free space allows"
++msgstr "Os clipes agrupados com os clipes puxados vão junto, até onde houver espaço livre"
++
++#. Catavan
++#: src/mainwindow.cpp
++msgctxt "@info:tooltip Catavan"
++msgid "Each track is pulled back as far as its own free space allows, even if grouped clips lose sync"
++msgstr "Cada trilha é puxada até onde o seu próprio espaço livre permite, mesmo que clipes agrupados percam a sincronia"
++
++#. Catavan
++#: src/timeline2/view/timelinecontroller.cpp
++msgctxt "@info:status Catavan"
++msgid "Ripple limited to keep the grouped clips in sync"
++msgstr "Ripple limitado para manter a sincronia dos clipes agrupados"
 +
 +#. Catavan
 +#: src/mainwindow.cpp
@@ -1577,6 +1925,39 @@
 +#: src/ui/configtimeline_ui.ui
 +msgid "Overlapping clips creates a crossfade"
 +msgstr "Sobrepor clipes cria uma transição (crossfade)"
++
++#. Catavan
++#: src/ui/configtimeline_ui.ui
++msgid "Show the X of the overlap while dragging:"
++msgstr "Mostrar o X da sobreposição ao arrastar:"
++
++#. Catavan
++#: src/ui/configtimeline_ui.ui
++msgid ""
++"While a clip is dragged, an X (the clip before fades out, the dragged one "
++"fades in) marks where the clips overlap. \"When an overlap starts\" shows it "
++"only on a new overlap; \"Always\" shows it over the crossfades the clips "
++"already have too"
++msgstr ""
++"Enquanto um clipe é arrastado, um X (o clipe anterior some, o arrastado "
++"aparece) marca onde os clipes se sobrepõem. \"Ao iniciar uma sobreposição\" "
++"mostra o X só numa sobreposição nova; \"Sempre\" mostra também sobre os "
++"crossfades que os clipes já têm"
++
++#. Catavan
++#: src/ui/configtimeline_ui.ui
++msgid "When an overlap starts"
++msgstr "Ao iniciar uma sobreposição"
++
++#. Catavan
++#: src/ui/configtimeline_ui.ui
++msgid "Never"
++msgstr "Nunca"
++
++#. Catavan
++#: src/ui/configtimeline_ui.ui
++msgid "Always"
++msgstr "Sempre"
 +
 +#. Catavan
 +#: src/ui/configtimeline_ui.ui
@@ -1733,30 +2114,34 @@
 +
 +#. Catavan
 +#: src/ui/configtimeline_ui.ui
-+msgid "Ungroup removes only the clicked clip from its group"
-+msgstr "Desagrupar remove do grupo só o clipe clicado"
++msgid "Flat groups: Ungroup removes only the clicked clip from its group"
++msgstr "Grupos planos: Desagrupar remove do grupo só o clipe clicado"
 +
 +#. Catavan
 +#: src/ui/configtimeline_ui.ui
 +msgid ""
-+"Ungroup takes only the clicked clip (with its audio or video) out of its "
-+"group and the other clips stay grouped; Ctrl+click (Shift+click without the "
-+"Vegas selection) picks more clips, Alt+click picks a single item. Unchecked, "
-+"Ungroup dissolves the whole group"
++"Flat groups, as in Vegas: grouping clips that are already in a group joins "
++"them all in one group, and Ungroup takes only the clicked clip out of its "
++"group (even the video of a clip with audio) while the other clips stay "
++"grouped; Ctrl+click (Shift+click without the Vegas selection) picks more "
++"clips, Alt+click picks a single item. Unchecked, groups nest inside groups "
++"and Ungroup dissolves the whole group"
 +msgstr ""
-+"Desagrupar tira do grupo só o clipe clicado (com o seu áudio ou vídeo) e os "
-+"outros clipes continuam agrupados; Ctrl+clique (Shift+clique sem a seleção "
-+"do Vegas) escolhe mais clipes, Alt+clique escolhe um item só. Desmarcado, "
-+"Desagrupar desfaz o grupo inteiro"
++"Grupos planos, como no Vegas: agrupar clipes que já estão num grupo junta "
++"todos num grupo só, e Desagrupar tira do grupo só o clipe clicado (até o "
++"vídeo de um clipe com áudio) e os outros clipes continuam agrupados; "
++"Ctrl+clique (Shift+clique sem a seleção do Vegas) escolhe mais clipes, "
++"Alt+clique escolhe um item só. Desmarcado, os grupos ficam uns dentro dos "
++"outros e Desagrupar desfaz o grupo inteiro"
 +
 +#. Catavan
 +#: src/kdenlivesettings.kcfg
 +msgid ""
-+"Ungroup takes only the clicked clips out of their group; the other clips stay "
-+"grouped."
++"Flat groups: grouping joins the existing groups in one group, and Ungroup "
++"takes only the clicked clips out of their group; the other clips stay grouped."
 +msgstr ""
-+"Desagrupar tira do grupo só os clipes clicados; os outros clipes continuam "
-+"agrupados."
++"Grupos planos: agrupar junta os grupos existentes num grupo só, e Desagrupar "
++"tira do grupo só os clipes clicados; os outros clipes continuam agrupados."
 +
 +#. Catavan
 +#: src/timeline2/model/timelinemodel.cpp
@@ -1793,19 +2178,21 @@
 +
 +#. Catavan
 +#: src/ui/configtimeline_ui.ui
-+msgid "Vegas shortcuts: M marker, G group, Ctrl+L Auto Ripple"
-+msgstr "Atalhos do Vegas: M marcador, G agrupar, Ctrl+L Auto Ripple"
++msgid "Vegas shortcuts: M marker, G group, Ctrl+L Auto Ripple, Shift+V/B insert"
++msgstr "Atalhos do Vegas: M marcador, G agrupar, Ctrl+L Auto Ripple, Shift+V/B inserir"
 +
 +#. Catavan
 +#: src/ui/configtimeline_ui.ui
 +msgid ""
 +"As in Vegas: M adds or removes a timeline marker, G groups the selected clips "
-+"(Ctrl+G still works) and Ctrl+L toggles Auto Ripple. Takes effect after a "
-+"restart"
++"(Ctrl+G still works), Ctrl+L toggles Auto Ripple and Shift+V / Shift+B "
++"insert / overwrite the bin clip zone (V and B in Kdenlive). Takes effect after "
++"a restart"
 +msgstr ""
 +"Como no Vegas: M adiciona ou remove um marcador da linha do tempo, G agrupa os "
-+"clipes selecionados (Ctrl+G continua funcionando) e Ctrl+L liga/desliga o "
-+"Auto Ripple. Vale depois de reiniciar"
++"clipes selecionados (Ctrl+G continua funcionando), Ctrl+L liga/desliga o "
++"Auto Ripple e Shift+V / Shift+B inserem / sobrescrevem a zona do clipe da Bin "
++"(V e B no Kdenlive). Vale depois de reiniciar"
 +
 +#. Catavan
 +#: src/kdenlivesettings.kcfg
@@ -2015,3 +2402,1315 @@
 +msgstr ""
 +"Arrastar numa parte vazia da timeline define a zona (entrada onde o arraste "
 +"começa, saída onde termina), como no Vegas."
++
++#. Catavan
++#: src/ui/configtimeline_ui.ui
++msgid "Free track layout (audio tracks below each video track)"
++msgstr "Trilhas livres (trilhas de áudio abaixo de cada trilha de vídeo)"
++
++#. Catavan
++#: src/ui/configtimeline_ui.ui
++msgid ""
++"Video and audio tracks keep the order you give them and can be mixed freely "
++"(Add Track and Move Track Up/Down accept any position). Dropping a clip with "
++"audio on a video track puts each audio stream on the audio tracks right below "
++"it, skipping those with a clip in the way, and creates the missing audio tracks"
++msgstr ""
++"As trilhas de vídeo e de áudio ficam na ordem que você der e podem ser "
++"intercaladas livremente (Adicionar trilha e Mover trilha para cima/baixo "
++"aceitam qualquer posição). Soltar um clipe com áudio numa trilha de vídeo põe "
++"cada faixa de áudio nas trilhas de áudio logo abaixo dela, pulando as que têm "
++"um clipe no caminho, e cria as trilhas de áudio que faltarem"
++
++#. Catavan
++#: src/kdenlivesettings.kcfg
++msgid ""
++"Video and audio tracks can be placed in any order; an audio/video clip dropped "
++"on a video track puts its audio on the free audio tracks right below it, "
++"creating the missing ones."
++msgstr ""
++"As trilhas de vídeo e de áudio podem ficar em qualquer ordem; um clipe de "
++"áudio e vídeo solto numa trilha de vídeo põe o áudio nas trilhas de áudio "
++"livres logo abaixo dela, criando as que faltarem."
++
++#. Catavan
++#: src/timeline2/view/qml/Timeline.qml src/timeline2/view/qml/TrackHead.qml
++msgid "New track"
++msgstr "Nova trilha"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Pause: silence"
++msgstr "Pausa: silêncio"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Pause: breath"
++msgstr "Pausa: respiro"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Pause: sound"
++msgstr "Pausa: som"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Pause: review"
++msgstr "Pausa: revisar"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Pause detection is already running"
++msgstr "A detecção de pausas já está em andamento"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "No clip with audio to analyze"
++msgstr "Nenhum clipe com áudio para analisar"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "%1 pause marked: review it on the timeline, then use Remove Marked Pauses"
++msgid_plural "%1 pauses marked: review them on the timeline, then use Remove Marked Pauses"
++msgstr[0] "%1 pausa marcada: revise na linha do tempo e depois use Remover pausas marcadas"
++msgstr[1] "%1 pausas marcadas: revise na linha do tempo e depois use Remover pausas marcadas"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Audio track %1"
++msgstr "Faixa de áudio %1"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "silent"
++msgstr "muda"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Audio Track"
++msgstr "Faixa de áudio"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid ""
++"%1 has several audio tracks.\n"
++"Which one holds the voice to transcribe?"
++msgstr ""
++"%1 tem várias faixas de áudio.\n"
++"Qual delas tem a voz a transcrever?"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "The transcription engine is not installed in %1"
++msgstr "O motor de transcrição não está instalado em %1"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Transcribing %1: %2%"
++msgstr "Transcrevendo %1: %2%"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Transcribing %1…"
++msgstr "Transcrevendo %1…"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "the transcription engine stopped"
++msgstr "o motor de transcrição parou"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Transcription failed: %1"
++msgstr "A transcrição falhou: %1"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "sound"
++msgstr "som"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "silence"
++msgstr "silêncio"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "breath"
++msgstr "respiro"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "silence and breath"
++msgstr "silêncio e respiro"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Detect pauses"
++msgstr "Detectar pausas"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "No marked pause on the timeline"
++msgstr "Nenhuma pausa marcada na linha do tempo"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Remove marked pauses"
++msgstr "Remover pausas marcadas"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "%1 marked part removed (%2 s)"
++msgid_plural "%1 marked parts removed (%2 s)"
++msgstr[0] "%1 trecho marcado removido (%2 s)"
++msgstr[1] "%1 trechos marcados removidos (%2 s)"
++
++#. Catavan
++#: src/timeline2/view/timelinecontroller.cpp
++msgid "Could not remove the marked parts"
++msgstr "Não foi possível remover os trechos marcados"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Clear pause marks"
++msgstr "Limpar marcações de pausa"
++
++#. Catavan
++#: src/mainwindow.cpp
++msgid "Detect Pauses"
++msgstr "Detectar pausas"
++
++#. Catavan
++#: src/mainwindow.cpp
++msgid "Remove Marked Pauses"
++msgstr "Remover pausas marcadas"
++
++#. Catavan
++#: src/mainwindow.cpp
++msgid "Clear Pause Marks"
++msgstr "Limpar marcações de pausa"
++
++#. Catavan
++#: src/kdenliveui.rc src/timeline2/view/timelinetabs.cpp
++msgid "Pauses"
++msgstr "Pausas"
++
++#. Catavan
++#: src/timeline2/view/qml/Clip.qml
++msgid "Keep this part: remove the mark"
++msgstr "Manter este trecho: tirar a marcação"
++
++#. Catavan
++#: src/mainwindow.cpp
++msgid "Smart Pre-edit"
++msgstr "Pré-edição inteligente"
++
++#. Catavan
++#: src/mainwindow.cpp
++msgid "Lock the clips and review, in two steps, the pauses and then the retakes marked by the transcription: only the marks can be changed"
++msgstr "Trava os clipes para revisar, em duas etapas, as pausas e depois as regravações marcadas pela transcrição: só as marcações podem ser alteradas"
++
++
++#. Catavan
++#: src/timeline2/view/timelinecontroller.cpp
++msgid "Click a pause mark to select it"
++msgstr "Clique numa marcação de pausa para selecioná-la"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Keep a pause"
++msgid_plural "Keep %1 pauses"
++msgstr[0] "Manter uma pausa"
++msgstr[1] "Manter %1 pausas"
++
++#. Catavan
++#: src/timeline2/view/qml/Timeline.qml
++msgid "Smart pre-edit: clips are locked. Click a mark + Delete keeps that part; drag the edges to adjust."
++msgstr "Pré-edição inteligente: clipes travados. Clique numa marcação + Del mantém o trecho; arraste as bordas para ajustar."
++
++#. Catavan
++#: src/timeline2/view/qml/Timeline.qml
++msgid "Exit"
++msgstr "Sair"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Clips are locked: click a mark and press Delete to keep that part, drag its edges to adjust it."
++msgstr "Os clipes estão travados: clique numa marcação e aperte Del para manter o trecho; arraste as bordas para ajustar."
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgctxt "seconds"
++msgid " s"
++msgstr " s"
++
++
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Shorter pauses are not marked."
++msgstr "Pausas mais curtas não são marcadas."
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Shortest pause:"
++msgstr "Pausa mínima:"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Longer pauses get the review color: they may be intentional (showing something on screen). They are cut too."
++msgstr "Pausas mais longas ficam roxas (revisar): podem ser intencionais, como mostrar algo na tela. Também são cortadas."
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Review color above:"
++msgstr "Roxo (revisar) acima de:"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Silence"
++msgstr "Silêncio"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Breath"
++msgstr "Respiro"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Laughs, coughs, fillers or words the transcription missed: listen before cutting."
++msgstr "Risadas, tosses, \"hã\" ou palavras que a transcrição perdeu: ouça antes de cortar."
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Mark:"
++msgstr "Marcar:"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Changing these values marks the pauses again: marks changed by hand are redone."
++msgstr "Mudar estes valores refaz as marcações: o que foi ajustado à mão se perde (Ctrl+Z volta)."
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Exit Pre-edit"
++msgstr "Sair da pré-edição"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Calibrate pauses"
++msgstr "Calibrar pausas"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "%1 mark, %2 s to remove"
++msgid_plural "%1 marks, %2 s to remove"
++msgstr[0] "%1 marcação, %2 s a remover"
++msgstr[1] "%1 marcações, %2 s a remover"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Time kept after the last word before each pause, so it does not end abruptly. 0 cuts right at the end of the word."
++msgstr "Tempo mantido depois da última palavra antes de cada pausa, para não terminar seco. 0 corta logo no fim da palavra."
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Margin after the speech:"
++msgstr "Margem depois da fala:"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Time kept before the next word after each pause. 0 starts right at the word."
++msgstr "Tempo mantido antes da próxima palavra depois de cada pausa. 0 começa direto na palavra."
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Margin before the next speech:"
++msgstr "Margem antes da próxima fala:"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgctxt "decibels"
++msgid " dB"
++msgstr " dB"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "How far below your voice the audio must fall to count as silence. Less finds more pauses, with edges closer to the speech; more keeps the quiet ends of the words."
++msgstr "Quanto o áudio precisa ficar abaixo da sua voz para contar como silêncio. Menos acha mais pausas, com bordas mais perto da fala; mais preserva os finais baixos das palavras."
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Silence below the voice:"
++msgstr "Silêncio abaixo da voz:"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Finding the pauses of %1…"
++msgstr "Procurando as pausas de %1…"
++
++#. Catavan
++#: src/timeline2/view/timelinecontroller.cpp
++#, kde-format
++msgid ""
++"Removing part %1 of %2, at %3, and closing the gap\n"
++"%4 s removed so far"
++msgstr ""
++"Removendo o trecho %1 de %2, em %3, e fechando o espaço\n"
++"%4 s removidos até agora"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++#, kde-format
++msgid "Stopped: %1 marked part removed (%2 s), Ctrl+Z restores it"
++msgid_plural "Stopped: %1 marked parts removed (%2 s), Ctrl+Z restores them"
++msgstr[0] "Interrompido: %1 trecho marcado removido (%2 s), Ctrl+Z o restaura"
++msgstr[1] "Interrompido: %1 trechos marcados removidos (%2 s), Ctrl+Z os restaura"
++
++#. Catavan
++#: src/effects/effectstack/model/effectstackmodel.cpp
++#, kde-format
++msgid "Effect %1 is not installed."
++msgstr "O efeito %1 não está instalado."
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++#, kde-format
++msgid "Cut: retake"
++msgstr "Corte: regravação"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++#, kde-format
++msgid "retake"
++msgstr "regravação"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++#, kde-format
++msgid "Retakes"
++msgstr "Regravações"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++#, kde-format
++msgid ""
++"In red: a stretch said again right after (found by repeated words, or "
++"suggested by an AI agent with catavan-agent cuts add). Delete the mark to "
++"keep the stretch."
++msgstr ""
++"Em vermelho: trecho dito de novo logo depois (achado por palavras repetidas "
++"ou sugerido por um agente de IA com catavan-agent cuts add). Apague a "
++"marcação para manter o trecho."
++
++#. Catavan
++#, kde-format
++msgid "AI Setup"
++msgstr "Configuração da IA"
++
++#. Catavan
++#, kde-format
++msgid "AI Setup…"
++msgstr "Configurar IA…"
++
++#. Catavan
++#, kde-format
++msgid "Install the transcription engine and choose its model, language and glossaries"
++msgstr "Instalar o motor de transcrição e escolher modelo, idioma e glossários"
++
++#. Catavan
++#, kde-format
++msgid "Transcription engine (WhisperX)"
++msgstr "Motor de transcrição (WhisperX)"
++
++#. Catavan
++#, kde-format
++msgid "AI data folder:"
++msgstr "Pasta de dados da IA:"
++
++#. Catavan
++#, kde-format
++msgid "Python environment, models and caches of the transcription: about 10 GB. A fast disk with free space is best."
++msgstr "Ambiente Python, modelos e caches da transcrição: cerca de 10 GB. O ideal é um disco rápido com espaço livre."
++
++#. Catavan
++#, kde-format
++msgid "Check"
++msgstr "Verificar"
++
++#. Catavan
++#, kde-format
++msgid "Repair"
++msgstr "Reparar"
++
++#. Catavan
++#, kde-format
++msgid "Transcription"
++msgstr "Transcrição"
++
++#. Catavan
++#, kde-format
++msgid "Automatic (large-v3-turbo on the GPU, medium on the CPU)"
++msgstr "Automático (large-v3-turbo na placa de vídeo, medium no processador)"
++
++#. Catavan
++#, kde-format
++msgid "large-v3-turbo: fast, very good (GPU)"
++msgstr "large-v3-turbo: rápido, muito bom (placa de vídeo)"
++
++#. Catavan
++#, kde-format
++msgid "large-v3: best, slower"
++msgstr "large-v3: o melhor, mais lento"
++
++#. Catavan
++#, kde-format
++msgid "medium: good on the CPU"
++msgstr "medium: bom no processador"
++
++#. Catavan
++#, kde-format
++msgid "small: fast, less accurate"
++msgstr "small: rápido, menos preciso"
++
++#. Catavan
++#, kde-format
++msgid "A model is downloaded the first time it is used (0.5 to 3 GB)."
++msgstr "Cada modelo é baixado na primeira vez que é usado (0,5 a 3 GB)."
++
++#. Catavan
++#, kde-format
++msgid "Automatic (GPU when available)"
++msgstr "Automático (placa de vídeo quando houver)"
++
++#. Catavan
++#, kde-format
++msgid "NVIDIA GPU (CUDA)"
++msgstr "Placa de vídeo NVIDIA (CUDA)"
++
++#. Catavan
++#, kde-format
++msgid "CPU"
++msgstr "Processador"
++
++#. Catavan
++#, kde-format
++msgid "Run on:"
++msgstr "Executar em:"
++
++#. Catavan
++#, kde-format
++msgid "Detect"
++msgstr "Detectar"
++
++#. Catavan
++#, kde-format
++msgid "Detection listens to the first 30 seconds; choose the language when they are silent or mixed."
++msgstr "A detecção ouve os primeiros 30 segundos; escolha o idioma quando eles forem silenciosos ou misturados."
++
++#. Catavan
++#, kde-format
++msgid "Add a glossary file"
++msgstr "Adicionar um arquivo de glossário"
++
++#. Catavan
++#, kde-format
++msgid "Remove the selected glossary"
++msgstr "Remover o glossário selecionado"
++
++#. Catavan
++#, kde-format
++msgid "Glossaries:"
++msgstr "Glossários:"
++
++#. Catavan
++#, kde-format
++msgid "Glossary Files"
++msgstr "Arquivos de glossário"
++
++#. Catavan
++#, kde-format
++msgid "Text files (*.txt);;All files (*)"
++msgstr "Arquivos de texto (*.txt);;Todos os arquivos (*)"
++
++#. Catavan
++#, kde-format
++msgid "AI Data Folder"
++msgstr "Pasta de dados da IA"
++
++#. Catavan
++#, kde-format
++msgid "The Catavan AI scripts are missing from this installation."
++msgstr "Os scripts de IA do Catavan não estão nesta instalação."
++
++#. Catavan
++#, kde-format
++msgid "Checking the engine…"
++msgstr "Verificando o motor…"
++
++#. Catavan
++#, kde-format
++msgid "<b>Installed</b>: WhisperX %1, torch %2, Python %3."
++msgstr "<b>Instalado</b>: WhisperX %1, torch %2, Python %3."
++
++#. Catavan
++#, kde-format
++msgid "GPU: %1 (%2 GB) — transcribes about 10 minutes of speech per minute."
++msgstr "Placa de vídeo: %1 (%2 GB) — transcreve cerca de 10 minutos de fala por minuto."
++
++#. Catavan
++#, kde-format
++msgid ""
++"No usable GPU (CUDA or Vulkan): the transcription runs on the CPU (about as "
++"long as the speech, or longer)."
++msgstr ""
++"Nenhuma placa de vídeo utilizável (CUDA ou Vulkan): a transcrição roda no "
++"processador (leva mais ou menos o tempo da fala, ou mais)."
++
++#. Catavan
++#, kde-format
++msgid ""
++"GPU: %1 (%2 GB) cannot use CUDA (it needs a GeForce 20 series or newer with "
++"at least 2 GB) and whisper.cpp with Vulkan is not installed: the "
++"transcription runs on the CPU."
++msgstr ""
++"Placa de vídeo: %1 (%2 GB) não pode usar CUDA (precisa de uma GeForce série "
++"20 ou mais nova com pelo menos 2 GB) e o whisper.cpp com Vulkan não está "
++"instalado: a transcrição roda no processador."
++
++#. Catavan
++#, kde-format
++msgid "GPU: %1 (Vulkan, through whisper.cpp) — several times faster than the CPU."
++msgstr ""
++"Placa de vídeo: %1 (Vulkan, pelo whisper.cpp) — várias vezes mais rápida que "
++"o processador."
++
++#. Catavan
++#, kde-format
++msgid "Other GPU (Vulkan: Intel, AMD, older NVIDIA)"
++msgstr "Outra placa de vídeo (Vulkan: Intel, AMD, NVIDIA antiga)"
++
++#. Catavan
++#, kde-format
++msgid "No model downloaded yet: the first transcription downloads one."
++msgstr "Nenhum modelo baixado ainda: a primeira transcrição baixa um."
++
++#. Catavan
++#, kde-format
++msgid "Models: %1"
++msgstr "Modelos: %1"
++
++#. Catavan
++#, kde-format
++msgid "Install again what is missing or broken; what is installed is kept."
++msgstr "Instala de novo o que falta ou está quebrado; o que já está instalado é mantido."
++
++#. Catavan
++#, kde-format
++msgid "Problem: %1"
++msgstr "Problema: %1"
++
++#. Catavan
++#, kde-format
++msgid "The automatic installation is not available on Windows yet."
++msgstr "A instalação automática ainda não está disponível no Windows."
++
++#. Catavan
++#, kde-format
++msgid "Stopped. Repair continues from where it stopped."
++msgstr "Interrompido. Reparar continua de onde parou."
++
++#. Catavan
++#, kde-format
++msgid "Installing… the download can take a while; Catavan can be used meanwhile."
++msgstr "Instalando… o download pode demorar; dá para usar o Catavan enquanto isso."
++
++#. Catavan
++#, kde-format
++msgid "Transcription engine installed"
++msgstr "Motor de transcrição instalado"
++
++#. Catavan
++#, kde-format
++msgid "Installation failed. Fix the problem above and click Install again: it continues from where it stopped."
++msgstr "A instalação falhou. Resolva o problema acima e clique em Instalar de novo: ela continua de onde parou."
++
++#. Catavan
++#, kde-format
++msgid "Transcribe Again"
++msgstr "Transcrever de novo"
++
++#. Catavan
++#, kde-format
++msgid "No transcribed clip on the timeline"
++msgstr "Nenhum clipe transcrito na timeline"
++
++#. Catavan
++#, kde-format
++msgid "The current files are kept with the .old extension. Cuts suggested for them are dropped: the word numbers change."
++msgstr "Os arquivos atuais são mantidos com a extensão .old. Os cortes sugeridos para eles são descartados: a numeração das palavras muda."
++
++#. Catavan
++#, kde-format
++msgid "These options apply to the next transcriptions. A media file already transcribed keeps its transcript: use AI Editing > Transcribe Again."
++msgstr "Estas opções valem para as próximas transcrições. Um arquivo já transcrito mantém sua transcrição: use Edição com IA > Transcrever de novo."
++
++#. Catavan
++#, kde-format
++msgid "Text files with one term per line (names, brands, jargon), or \"wrong -> right\" to fix a word the transcription keeps getting wrong."
++msgstr "Arquivos de texto com um termo por linha (nomes, marcas, jargões), ou \"errado -> certo\" para corrigir uma palavra que a transcrição sempre erra."
++
++#. Catavan
++#, kde-format
++msgid "<b>Not installed.</b> The installation downloads about 7 GB (Python 3.12, WhisperX, torch with CUDA) and needs about 12 GB in the AI data folder (%1 GB free)."
++msgstr "<b>Não instalado.</b> A instalação baixa cerca de 7 GB (Python 3.12, WhisperX, torch com CUDA) e precisa de cerca de 12 GB na pasta de dados da IA (%1 GB livres)."
++
++#. Catavan
++#, kde-format
++msgid "Finding the pauses needs the transcription engine, which is not installed in %1.\nSet it up now?"
++msgstr "Encontrar as pausas precisa do motor de transcrição, que não está instalado em %1.\nConfigurar agora?"
++
++#. Catavan
++#, kde-format
++msgid "Transcribe %2 again with the current AI settings?"
++msgid_plural ""
++"Transcribe these %1 files again with the current AI settings?\n"
++"%2"
++msgstr[0] "Transcrever %2 de novo com as configurações atuais da IA?"
++msgstr[1] ""
++"Transcrever estes %1 arquivos de novo com as configurações atuais da IA?\n"
++"%2"
++
++#. Catavan
++#, kde-format
++msgid "Prepare Folder for AI Agents"
++msgstr "Preparar a pasta para agentes de IA"
++
++#. Catavan
++#, kde-format
++msgid "Save the project first: the guide goes into its folder"
++msgstr "Salve o projeto primeiro: o guia vai para a pasta dele"
++
++#. Catavan
++#, kde-format
++msgid "Python 3 is needed to prepare the folder"
++msgstr "É preciso o Python 3 para preparar a pasta"
++
++#. Catavan
++#, kde-format
++msgid ""
++"The folder %1 now has AGENTS.md, the guide an AI agent needs to work with "
++"this project (CLAUDE.md only points Claude Code to it).\n"
++"\n"
++"Open Claude Code, Codex or another agent in that folder and type \"start\": "
++"it marks the retakes and suggests images, videos, music and effects. The cuts "
++"appear in red in step 2 of the Smart Pre-edit, the suggestions as colored "
++"zones on the timeline. Then ask for whatever you want."
++msgstr ""
++"A pasta %1 agora tem o AGENTS.md, o guia de que um agente de IA precisa para "
++"trabalhar com este projeto (o CLAUDE.md só aponta o Claude Code para ele).\n"
++"\n"
++"Abra o Claude Code, o Codex ou outro agente nessa pasta e digite \"inicie\": "
++"ele marca os retakes e sugere imagens, vídeos, músicas e efeitos. Os cortes "
++"aparecem em vermelho na etapa 2 da Pré-edição inteligente, e as sugestões como "
++"zonas coloridas na linha do tempo. Depois é só pedir o que quiser."
++
++#. Catavan
++#, kde-format
++msgid "A CLAUDE.md or AGENTS.md of yours was kept as it was."
++msgstr "Um CLAUDE.md ou AGENTS.md que já existia foi mantido como estava."
++
++#. Catavan
++#, kde-format
++msgid "◀ Previous"
++msgstr "◀ Anterior"
++
++#. Catavan
++#, kde-format
++msgid "Next ▶"
++msgstr "Próxima ▶"
++
++#. Catavan
++#, kde-format
++msgid "Select the previous mark and put the playhead one second before it"
++msgstr "Seleciona a marcação anterior e põe o cursor um segundo antes dela"
++
++#. Catavan
++#, kde-format
++msgid ""
++"Select the next mark and put the playhead one second before it: Space plays "
++"it, Delete keeps that part"
++msgstr ""
++"Seleciona a próxima marcação e põe o cursor um segundo antes dela: Espaço "
++"toca, Delete mantém esse trecho"
++
++#. Catavan
++#, kde-format
++msgid "No mark on the timeline"
++msgstr "Nenhuma marcação na timeline"
++
++#. Catavan
++#, kde-format
++msgid "This is the first mark"
++msgstr "Esta é a primeira marcação"
++
++#. Catavan
++#, kde-format
++msgid "This is the last mark"
++msgstr "Esta é a última marcação"
++
++#. Catavan
++#, kde-format
++msgid "Mark %1 of %2: %3. Space plays it, Delete keeps that part."
++msgstr "Marcação %1 de %2: %3. Espaço toca, Delete mantém esse trecho."
++
++msgid "No retake marked on the timeline"
++msgstr "Nenhuma regravação marcada na linha do tempo"
++
++msgid "This is the first retake"
++msgstr "Esta é a primeira regravação"
++
++msgid "This is the last retake"
++msgstr "Esta é a última regravação"
++
++msgid "Retake %1 of %2: %3. Space plays it, Delete keeps that part."
++msgstr "Regravação %1 de %2: %3. Espaço reproduz, Delete mantém esse trecho."
++
++msgid "◀ Retake"
++msgstr "◀ Regravação"
++
++msgid "Retake ▶"
++msgstr "Regravação ▶"
++
++msgid "Go to the previous retake (red mark)"
++msgstr "Ir para a regravação anterior (marca vermelha)"
++
++msgid "Go to the next retake (red mark): Space plays it, Delete keeps that part"
++msgstr "Ir para a próxima regravação (marca vermelha): Espaço reproduz, Delete mantém esse trecho"
++
++msgid "Whole timeline: red = retakes to review, yellow = pauses. Click a mark to go to it."
++msgstr "Linha do tempo inteira: vermelho = regravações para revisar, amarelo = pausas. Clique numa marca para ir até ela."
++
++msgid "%1 retake"
++msgid_plural "%1 retakes"
++msgstr[0] "%1 regravação"
++msgstr[1] "%1 regravações"
++
++msgid "AI Editing"
++msgstr "Edição com IA"
++
++msgid "Remove Marked Parts"
++msgstr "Remover trechos marcados"
++
++msgid "Remove Marked Retakes"
++msgstr "Remover regravações marcadas"
++
++msgid "Automatic Subtitles"
++msgstr "Legendas automáticas"
++
++msgid ""
++"Subtitles from the transcription, on the subtitle track: they follow every "
++"cut, trim and move of the clips"
++msgstr ""
++"Legendas da transcrição, na trilha de legendas: acompanham cada corte, ajuste "
++"e movimento dos clipes"
++
++msgid "The subtitle track is locked: unlock it to add the automatic subtitles"
++msgstr ""
++"A trilha de legendas está travada: destrave-a para adicionar as legendas "
++"automáticas"
++
++msgid ""
++"Automatic subtitles: they follow every cut and trim. Correct a word on the "
++"subtitle track and it stays corrected"
++msgstr ""
++"Legendas automáticas: acompanham cada corte e ajuste. Corrija uma palavra na "
++"trilha de legendas e ela continua corrigida"
++
++msgid "Automatic subtitles stopped: the subtitles stay as they are"
++msgstr "Legendas automáticas paradas: as legendas ficam como estão"
++
++msgid "Analyze the speech of:"
++msgstr "Analisar a fala de:"
++
++msgid ""
++"Uncheck the other cameras of the same take (a phone recording the same "
++"speech): they are not analyzed, and they are cut at the same moments as the "
++"main one, so they stay in sync. Kept in this project."
++msgstr ""
++"Desmarque as outras câmeras da mesma gravação (um celular gravando a mesma "
++"fala): elas não são analisadas e são cortadas nos mesmos momentos que a "
++"principal, então ficam sincronizadas. A escolha fica salva neste projeto."
++
++msgid "1. Pauses and Breaths"
++msgstr "1. Pausas e respiros"
++
++msgid "2. Retakes"
++msgstr "2. Regravações"
++
++msgid "Cut the silences, breaths and sounds between the words first"
++msgstr "Primeiro corte os silêncios, respiros e sons entre as palavras"
++
++msgid "Then review the retakes (red): stretches said again, found by repeated words or suggested by an AI agent"
++msgstr "Depois revise as regravações (vermelho): trechos ditos de novo, achados por palavras repetidas ou sugeridos por um agente de IA"
++
++msgid "In red: stretches said again (found by repeated words, or suggested by an AI agent). Go through them with ◀ Retake / Retake ▶ in the purple bar or click them on its map; Space plays, Delete keeps the stretch. The red marks you delete are remembered and not suggested again."
++msgstr "Em vermelho: trechos ditos de novo (achados por palavras repetidas ou sugeridos por um agente de IA). Percorra-os com ◀ Regravação / Regravação ▶ na barra roxa ou clique neles no mapa; Espaço reproduz, Delete mantém o trecho. As marcas vermelhas que você apagar ficam registradas e não são sugeridas de novo."
++
++msgid "No retake to review: the smart pre-edit is done"
++msgstr "Nenhuma regravação para revisar: a pré-edição inteligente terminou"
++
++msgid "%1 retake marked in red: review it (◀ Retake / Retake ▶), then remove the marked parts"
++msgid_plural "%1 retakes marked in red: review them (◀ Retake / Retake ▶), then remove the marked parts"
++msgstr[0] "%1 regravação marcada em vermelho: revise (◀ Regravação / Regravação ▶) e depois remova os trechos marcados"
++msgstr[1] "%1 regravações marcadas em vermelho: revise (◀ Regravação / Regravação ▶) e depois remova os trechos marcados"
++
++msgid "No pause marked: check the kinds to mark (Silence, Breath, Sound) and the shortest pause in the panel"
++msgstr "Nenhuma pausa marcada: confira no painel os tipos a marcar (Silêncio, Respiro, Som) e a pausa mais curta"
++
++msgid "Subtitle Options…"
++msgstr "Opções das legendas…"
++
++msgctxt "@title:window"
++msgid "Subtitle Options"
++msgstr "Opções das legendas"
++
++msgid "Shorts and Reels (large text, few words)"
++msgstr "Shorts e Reels (texto grande, poucas palavras)"
++
++msgid ""
++"The most characters of a subtitle. Automatic: 42 for the normal format, 18 "
++"for shorts and reels"
++msgstr ""
++"O máximo de caracteres de uma legenda. Automático: 42 no formato normal, 18 "
++"em shorts e reels"
++
++msgid "Characters per subtitle:"
++msgstr "Caracteres por legenda:"
++
++msgid "Highlight the word being spoken"
++msgstr "Destacar a palavra que está sendo falada"
++
++msgid ""
++"Each word turns yellow while it is spoken, in the monitor and in the "
++"rendered video"
++msgstr ""
++"Cada palavra fica amarela enquanto é falada, no monitor e no vídeo "
++"renderizado"
++
++msgid ""
++"Kept in this project. The automatic subtitles are made again with these "
++"options."
++msgstr ""
++"Fica salvo neste projeto. As legendas automáticas são refeitas com estas "
++"opções."
++
++msgid ""
++"The transcription scripts of Catavan were not found (scripts/catavan-ai/"
++"transcribe.py in the data folders of the application). The installation is "
++"incomplete."
++msgstr ""
++"Os scripts de transcrição do Catavan não foram encontrados (scripts/catavan-"
++"ai/transcribe.py nas pastas de dados do aplicativo). A instalação está "
++"incompleta."
++
++msgid "Suggestion: image"
++msgstr "Sugestão: imagem"
++
++msgid "Suggestion: video"
++msgstr "Sugestão: vídeo"
++
++msgid "Suggestion: animation"
++msgstr "Sugestão: animação"
++
++msgid "Suggestion: layout"
++msgstr "Sugestão: layout"
++
++msgid "Suggestion: sound effect"
++msgstr "Sugestão: efeito sonoro"
++
++msgid "Suggestion: music"
++msgstr "Sugestão: música"
++
++msgid "Suggestion: emotion"
++msgstr "Sugestão: emoção"
++
++msgid "Suggestion: on-screen text"
++msgstr "Sugestão: texto na tela"
++
++msgid "Place Agent Suggestions"
++msgstr "Colocar sugestões do agente"
++
++msgid ""
++"Edit suggestions of an AI agent (images, videos, animations, sound effects, "
++"music...) as colored zones on the timeline. They appear by themselves when "
++"the agent writes them; this places again those deleted"
++msgstr ""
++"Sugestões de edição de um agente de IA (imagens, vídeos, animações, efeitos "
++"sonoros, música...) como zonas coloridas na timeline. Elas aparecem sozinhas "
++"quando o agente as escreve; isto coloca de novo as que foram apagadas"
++
++msgid "Save the project first: an AI agent writes its suggestions beside it"
++msgstr ""
++"Salve o projeto primeiro: o agente de IA escreve as sugestões ao lado dele"
++
++#, kde-format
++msgid "No suggestion from an AI agent yet (%1)"
++msgstr "Nenhuma sugestão de agente de IA ainda (%1)"
++
++#, kde-format
++msgid "missing: %1"
++msgstr "falta: %1"
++
++#, kde-format
++msgid "file: %1"
++msgstr "arquivo: %1"
++
++msgid "Agent suggestions"
++msgstr "Sugestões do agente"
++
++#, kde-format
++msgid "AI agent: %1 suggestion placed on the timeline as a colored zone"
++msgid_plural "AI agent: %1 suggestions placed on the timeline as colored zones"
++msgstr[0] "Agente de IA: %1 sugestão colocada na timeline como zona colorida"
++msgstr[1] "Agente de IA: %1 sugestões colocadas na timeline como zonas coloridas"
++
++#, kde-format
++msgid "%1 not placed: its words are not on the timeline"
++msgid_plural "%1 not placed: their words are not on the timeline"
++msgstr[0] "%1 não colocada: suas palavras não estão na timeline"
++msgstr[1] "%1 não colocadas: suas palavras não estão na timeline"
++
++#. Catavan
++#, kde-format
++msgid "AI agents"
++msgstr "Agentes de IA"
++
++#. Catavan
++#, kde-format
++msgid "Resources folder:"
++msgstr "Pasta de recursos:"
++
++#. Catavan
++#, kde-format
++msgid "No folder chosen"
++msgstr "Nenhuma pasta escolhida"
++
++#. Catavan
++#, kde-format
++msgid "Choose…"
++msgstr "Escolher…"
++
++#. Catavan
++#, kde-format
++msgid "No resources folder"
++msgstr "Sem pasta de recursos"
++
++#. Catavan
++#, kde-format
++msgid ""
++"Your collection of music, sound effects, images and videos: the AI agent "
++"searches it for what to suggest. A project folder learns it at AI Editing > "
++"Prepare Folder for AI Agents."
++msgstr ""
++"Sua coleção de músicas, efeitos sonoros, imagens e vídeos: o agente de IA "
++"procura nela o que sugerir. A pasta de um projeto fica sabendo dela em "
++"Edição com IA > Preparar a pasta para agentes de IA."
++
++#. Catavan
++#, kde-format
++msgid "Resources Folder"
++msgstr "Pasta de recursos"
++
++#. Catavan
++msgid "Layout"
++msgstr "Enquadramento"
++
++#. Catavan
++msgid "Sound effect"
++msgstr "Efeito sonoro"
++
++#. Catavan
++msgid "Music"
++msgstr "Música"
++
++#. Catavan
++msgid "Emotion"
++msgstr "Emoção"
++
++#. Catavan
++msgid "AI: images and videos"
++msgstr "IA: imagens e vídeos"
++
++#. Catavan
++msgid "AI: on-screen text"
++msgstr "IA: textos na tela"
++
++#. Catavan
++msgid "AI: music"
++msgstr "IA: música"
++
++#. Catavan
++msgid "AI: sound effects"
++msgstr "IA: efeitos sonoros"
++
++#. Catavan
++msgctxt "AI suggestions, short for a toolbar button"
++msgid "AI"
++msgstr "IA"
++
++#. Catavan
++msgid "Show or hide the suggestions of the AI agent on the timeline tracks"
++msgstr "Mostrar ou ocultar as sugestões do agente de IA nas trilhas da linha do tempo"
++
++#. Catavan
++msgid ""
++"Edit suggestions of an AI agent (images, videos, animations, sound effects, "
++"music...) as colored zones on AI tracks of the timeline. They appear by "
++"themselves when the agent writes them; this shows them all and creates "
++"again the AI tracks deleted"
++msgstr ""
++"Sugestões de edição de um agente de IA (imagens, vídeos, animações, efeitos "
++"sonoros, música...) como zonas coloridas nas trilhas de IA da linha do "
++"tempo. Elas aparecem sozinhas quando o agente as escreve; isto mostra todas "
++"e cria de novo as trilhas de IA apagadas"
++
++#. Catavan
++#, kde-format
++msgid "AI agent: %1 suggestion on the AI tracks of the timeline"
++msgid_plural "AI agent: %1 suggestions on the AI tracks of the timeline"
++msgstr[0] "Agente de IA: %1 sugestão nas trilhas de IA da linha do tempo"
++msgstr[1] "Agente de IA: %1 sugestões nas trilhas de IA da linha do tempo"
++
++#. Catavan
++#, kde-format
++msgid "%1 not shown: its words are not on the timeline"
++msgid_plural "%1 not shown: their words are not on the timeline"
++msgstr[0] "%1 não mostrada: as palavras dela não estão na linha do tempo"
++msgstr[1] "%1 não mostradas: as palavras delas não estão na linha do tempo"
++
++#. Catavan
++msgid "They are hidden: the AI eye button of the timeline toolbar shows them"
++msgstr "Elas estão ocultas: o botão IA com o olho, na barra da linha do tempo, mostra"
++
++#. Catavan
++msgid "Dismiss agent suggestion"
++msgstr "Descartar sugestão do agente"
++
++#. Catavan
++msgid "Suggested cut"
++msgstr "Corte sugerido"
++
++#. Catavan
++#, kde-format
++msgid ""
++"Cut suggested by the AI agent: %1. Click to review the retakes in the Smart "
++"Pre-edit"
++msgstr ""
++"Corte sugerido pelo agente de IA: %1. Clique para revisar os retakes na "
++"Pré-edição inteligente"
++
++#. Catavan
++#, kde-format
++msgid ""
++"AI agent: %1 suggested cut (retake), in red on the timeline: click it to "
++"review"
++msgid_plural ""
++"AI agent: %1 suggested cuts (retakes), in red on the timeline: click one to "
++"review them"
++msgstr[0] ""
++"Agente de IA: %1 corte sugerido (retake), em vermelho na linha do tempo: "
++"clique nele para revisar"
++msgstr[1] ""
++"Agente de IA: %1 cortes sugeridos (retakes), em vermelho na linha do tempo: "
++"clique num deles para revisar"
++
++#. Catavan
++#: src/ui/configtimeline_ui.ui
++msgid "Show the clip frame in the project monitor while trimming or moving a clip"
++msgstr "Mostrar o quadro do clipe no monitor do projeto ao aparar ou mover um clipe"
++
++#. Catavan
++#: src/ui/configtimeline_ui.ui
++msgid ""
++"While the edge of a clip is dragged, the project monitor displays the frame "
++"at that edge instead of the video (audio keeps playing); while a clip is "
++"moved with the playback paused, it displays the frame of the clip passing the "
++"playhead"
++msgstr ""
++"Ao arrastar a borda de um clipe, o monitor do projeto mostra o quadro dessa "
++"borda no lugar do vídeo (o áudio continua tocando); ao mover um clipe com a "
++"reprodução pausada, mostra o quadro do clipe que passa pelo cursor de "
++"reprodução"
++
++#. Catavan
++#: src/kdenlivesettings.kcfg
++msgid ""
++"While trimming, the project monitor displays the frame at the dragged clip "
++"edge instead of the video (audio keeps playing); while moving a clip with the "
++"playback paused, it displays the frame of the clip under the playhead."
++msgstr ""
++"Ao aparar, o monitor do projeto mostra o quadro da borda arrastada no lugar "
++"do vídeo (o áudio continua tocando); ao mover um clipe com a reprodução "
++"pausada, mostra o quadro do clipe sob o cursor de reprodução."
++
++#. Catavan
++#: src/ui/configtimeline_ui.ui
++msgid "Volume curves on the audio tracks (V)"
++msgstr "Curvas de volume nas trilhas de áudio (V)"
++
++#. Catavan
++#: src/ui/configtimeline_ui.ui
++msgid ""
++"As in Vegas: V shows a volume line over each audio track. Double click the "
++"line to add a point, drag the points, right click for the curve type or to "
++"delete. The curve is saved as the last Volume effect of the track"
++msgstr ""
++"Como no Vegas: V mostra uma linha de volume sobre cada trilha de áudio. Duplo "
++"clique na linha adiciona um ponto, arraste os pontos, botão direito para o "
++"tipo de curva ou para apagar. A curva é salva como o último efeito Volume da "
++"trilha"
++
++#. Catavan
++#: src/mainwindow.cpp
++msgid "Show Volume Curves"
++msgstr "Mostrar curvas de volume"
++
++#. Catavan
++#: src/mainwindow.cpp
++msgctxt "@info:whatsthis"
++msgid ""
++"Shows a volume line over each audio track. Double click the line to add a "
++"point, drag the points, right click a point for the curve type or to delete "
++"it."
++msgstr ""
++"Mostra uma linha de volume sobre cada trilha de áudio. Duplo clique na linha "
++"adiciona um ponto, arraste os pontos, botão direito num ponto para o tipo de "
++"curva ou para apagá-lo."
++
++#. Catavan
++#: src/assets/keyframes/model/keyframemodel.cpp
++msgid "Quadratic In-Out"
++msgstr "Quadrático - Entrada e saída"
++
++#. Catavan
++#: src/timeline2/view/timelinecontroller.cpp
++msgid "Add volume point"
++msgstr "Adicionar ponto de volume"
++
++#. Catavan
++#: src/timeline2/view/timelinecontroller.cpp
++msgid "Move volume point"
++msgstr "Mover ponto de volume"
++
++#. Catavan
++#: src/timeline2/view/timelinecontroller.cpp
++msgid "Change volume curve"
++msgstr "Alterar curva de volume"
++
++#. Catavan
++#: src/timeline2/view/timelinecontroller.cpp
++msgid "Delete volume point"
++msgstr "Apagar ponto de volume"
++
++#. Catavan
++#: src/timeline2/view/timelinecontroller.cpp
++msgid "Remove volume curve"
++msgstr "Remover curva de volume"
++
++#. Catavan
++#: src/timeline2/view/timelinecontroller.cpp
++msgid "-inf dB"
++msgstr "-inf dB"
++
++#. Catavan
++#: src/timeline2/view/timelinecontroller.cpp
++msgid "Curve to the Next Point"
++msgstr "Curva até o próximo ponto"
++
++#. Catavan
++#: src/timeline2/view/timelinecontroller.cpp
++msgid "Smooth (Default)"
++msgstr "Suave (padrão)"
++
++#. Catavan
++#: src/timeline2/view/timelinecontroller.cpp
++msgid "Fast"
++msgstr "Rápida"
++
++#. Catavan
++#: src/timeline2/view/timelinecontroller.cpp
++msgid "Slow"
++msgstr "Lenta"
++
++#. Catavan
++#: src/timeline2/view/timelinecontroller.cpp
++msgid "Set to 0 dB"
++msgstr "Definir em 0 dB"
++
++#. Catavan
++#: src/timeline2/view/timelinecontroller.cpp
++msgid "Delete Point"
++msgstr "Apagar ponto"
++
++#. Catavan
++#: src/timeline2/view/timelinecontroller.cpp
++msgid "Add Point"
++msgstr "Adicionar ponto"
++
++#. Catavan
++#: src/timeline2/view/timelinecontroller.cpp
++msgid "Remove Volume Curve"
++msgstr "Remover curva de volume"
++
++#. Catavan
++#: src/pythoninterfaces/catavanpauses.cpp
++msgid "Could not run %1: %2"
++msgstr "Não foi possível executar %1: %2"
++
++#. Catavan
++#, kde-format
++msgid "Could not start the installer: %1"
++msgstr "Não foi possível iniciar o instalador: %1"
++
++#. Catavan
++#, kde-format
++msgid "The suggestions file could not be read: %1"
++msgstr "Não foi possível ler o arquivo de sugestões: %1"
++
++#. Catavan
++#, kde-format
++msgid "Reading the audio tracks of %1…"
++msgstr "Lendo as faixas de áudio de %1…"
++
++#. Catavan
++#, kde-format
++msgid "Could not read the audio tracks of %1"
++msgstr "Não foi possível ler as faixas de áudio de %1"
++
++#. Catavan
++#, kde-format
++msgid "Lock Volume Points to Clips"
++msgstr "Prender os pontos de volume aos clipes"
++
++#. Catavan
++#, kde-format
++msgid ""
++"Lock Volume Points to Clips: moving, trimming or rippling a clip moves the "
++"volume curve points over it"
++msgstr ""
++"Prender os pontos de volume aos clipes: mover, aparar ou deslocar um clipe "
++"com o Auto Ripple leva junto os pontos da curva de volume que estão sobre ele"
++
++#. Catavan
++#, kde-format
++msgctxt "@info:whatsthis"
++msgid ""
++"When on, the volume curve points over a clip move with it when the clip is "
++"moved, trimmed or pulled by Auto Ripple. When off, the points stay at their "
++"time."
++msgstr ""
++"Ligado, os pontos da curva de volume sobre um clipe acompanham o clipe quando "
++"ele é movido, aparado ou puxado pelo Auto Ripple. Desligado, os pontos ficam "
++"no tempo em que estão."

@@ -1,0 +1,16 @@
+mlt-7.42.0/src/modules/core/link_timeremap.c
+mlt-7.42.0/src/modules/core/link_timeremap.yml
+kdenlive-26.08.2/src/timeline2/model/timelinefunctions.cpp
+kdenlive-26.08.2/src/timeline2/model/timelinefunctions.hpp
+kdenlive-26.08.2/src/timeline2/model/clipmodel.cpp
+kdenlive-26.08.2/src/timeline2/view/timelinecontroller.cpp
+kdenlive-26.08.2/src/timeline2/view/timelinecontroller.h
+kdenlive-26.08.2/src/timeline2/view/dialogs/speedrampdialog.cpp
+kdenlive-26.08.2/src/timeline2/view/dialogs/speedrampdialog.h
+kdenlive-26.08.2/src/timeline2/CMakeLists.txt
+kdenlive-26.08.2/src/timeline2/view/timelinetabs.cpp
+kdenlive-26.08.2/src/mainwindow.cpp
+kdenlive-26.08.2/src/mainwindow.h
+kdenlive-26.08.2/src/kdenliveui.rc
+kdenlive-26.08.2/tests/vegasspeedramptest.cpp
+kdenlive-26.08.2/tests/CMakeLists.txt

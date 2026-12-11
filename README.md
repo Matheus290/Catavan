@@ -2,7 +2,9 @@
 
 **An open source video editor based on [Kdenlive](https://kdenlive.org), with an editing workflow inspired by VEGAS Pro.**
 
-> **Version 0.3.0**. As with any new editor, keep backups of your projects.
+> **Version 0.4.0**. Tested, but not in depth: unexpected bugs may show up, and the ones reported will be fixed in an
+> upcoming update. As with any new editor, keep backups of your projects. The Windows packages of 0.4.0 are coming
+> soon (Linux only for now).
 
 ## Why
 
@@ -75,23 +77,27 @@ monitors behave.
   selected. X selects the Selection tool, and the Razor tool keeps its button without a shortcut.
 - **Grouped clips while trimming.** Trimming one clip of a group pushes the edges of the other members when it
   reaches them, and each clip stops at the end of its own media.
-- **Ungroup takes out only the clicked clip.** Click a clip of a group and choose Ungroup: that clip (with its audio
-  or video) leaves the group and the others stay grouped. Ctrl+click picks more clips; a group left with one clip
-  is removed, and the clip that left stays selected. **U** ungroups and **G** groups, as in VEGAS.
+- **Flat groups, as in VEGAS.** Grouping clips that are already in a group joins everything in one group, with no
+  group inside another. Click a clip of a group and choose Ungroup: only that clip leaves (even the video of a clip
+  with audio, whose audio stays grouped) and the others stay grouped. Ctrl+click picks more clips; a group left
+  with one clip is removed, and the clip that left stays selected. **U** ungroups and **G** groups, as in VEGAS.
 - **Selecting as in VEGAS.** Ctrl+click adds a clip to the selection or removes it. Shift+click selects every clip
   between the last clicked clip and the clicked one: on both tracks and the tracks in between, from the start of the
   first clip to the end of the last. Ctrl+Shift+click adds that range to the selection. Ctrl+drag still scrolls the
   timeline and Shift+drag still draws a selection rectangle.
 - **Zone by dragging, as in VEGAS.** Press in an empty part of the timeline (not on a clip) and drag: the zone goes
-  from where the drag started to where it ends, ready for a marker from the zone or anything else that uses it. A click
-  without dragging still moves the playhead, and the drag snaps like the other edits (Shift turns snapping off).
+  from where the drag started to where it ends, ready for a marker from the zone, the smart pre-edit or anything else
+  that uses it. The zone shows as a blue area over every track, easy to line up with the clips, and a double click on
+  a clip sets the zone to that clip. A click without
+  dragging moves the playhead and clears the zone, and the drag snaps like the other edits (Shift turns snapping off).
 - **Hover and clicked clip.** The clip under the mouse turns slightly lighter (video, audio, compositions and
   subtitles). In a selected group, the clip you clicked keeps the bright selection border and the others get a darker
   one, so you can tell which one it is.
 - **No Mix Clips.** Since overlapping clips makes the crossfades, the Mix Clips action is hidden and a double click
   on a clip edge no longer creates a mix. Dropping a transition from the list on a cut still does.
-- **Edge frame preview while trimming.** While you drag a clip edge, the project monitor shows the frame at that
-  edge instead of the playhead frame. The audio keeps playing.
+- **Frame preview while trimming and moving.** While you drag a clip edge, the project monitor shows the frame at that
+  edge instead of the playhead frame (the audio keeps playing). With the playback paused, moving a clip over the
+  playhead shows the frame of the clip that passes under it.
 
 ### Markers
 
@@ -113,11 +119,61 @@ monitors behave.
   so two recordings lined up by their waveforms played out of sync. The waveform now starts where playback starts.
 - **Stable waveform while trimming.** Dragging a clip edge no longer redraws the peaks of the whole clip (it was
   most visible on clips with a speed change).
+- **Volume curves on audio tracks.** **V** (*Sequence → Show Volume Curves*) shows a volume line over each audio
+  track, as in VEGAS: double-click adds a point, drag moves it (Shift locks the time, Ctrl the volume), right-click
+  sets the curve to the next point (Smooth, Linear, Fast, Slow, Hold). *Lock Volume Points to Clips* (next to Auto
+  Ripple) makes the points follow the clips that are moved, trimmed or rippled. With the VEGAS shortcuts, *Insert/Overwrite
+  Clip Zone in Timeline* move to Shift+V and Shift+B.
+- **Speed ramp.** *Speed Ramp…* in the clip menu changes the speed of a clip gradually between two values, keeping
+  all of its content (the clip gets longer or shorter and pushes the clips after it). The pitch is kept with
+  *None / Rubberband / WSOLA*, as in the Clip Speed dialog.
+
+### AI editing
+
+Everything is in *Sequence → AI Editing* (also in the clip menu of the timeline). The transcription runs on your
+computer, with no account and no upload; the AI agents are separate tools you choose.
+
+- **Word-level transcription.** *AI Setup…* installs the transcription engine (WhisperX, in its own Python
+  environment) and chooses its model, language and glossaries (names and terms it should spell right). It uses an
+  NVIDIA GPU through CUDA, other GPUs through Vulkan (whisper.cpp), or the CPU; long videos are transcribed in blocks.
+  *Transcribe Again* redoes the media of the part being pre-edited with the current settings. The files of the transcription go into a
+  `transcripts` folder next to the media.
+- **Smart pre-edit, in two steps, on the part you choose.** Drag over the timeline to make the blue zone around that part (or select its clips)
+  and pick the audio track that holds your voice: only that part is analyzed and cut, so gameplay or other stretches
+  you edit by hand stay as they are. The voice is transcribed from the audio stream that track plays. The clips are
+  locked and only the marks can change, so nothing gets out of place while you review:
+  1. **Pauses and breaths:** silences, breaths and other sounds between the words are marked, with a panel to
+     calibrate the margins, the shortest pause and the kinds to mark. Long pauses get their own color to check first.
+  2. **Retakes:** stretches said again (found by repeated words, or suggested by an AI agent) are marked in red. A
+     retake you keep doesn't come back on the next pass.
+
+  Each mark covers every track, as the cut will. Click a mark to select it, drag its edges (they snap to clip edges,
+  to other marks and to the playhead), S splits it, Delete or its × keeps that part, and marks dragged onto each other
+  merge. **✚ Mark Part** marks by hand what the transcription missed; those marks are kept in the project. ◀ / ▶ and
+  the overview map of the bar walk through the marks, and **Remove Marked Parts** cuts them all, with ripple, as one
+  undo step. Other cameras and video-only clips just follow the cuts.
+- **Automatic subtitles.** Subtitles from the transcription that follow every cut, trim and move of the clips, with
+  Shorts/Reels style options such as the highlight of the spoken word (*Subtitle Options…*).
+- **Editing with an AI agent** (Claude Code, Codex…). *Prepare Folder for AI Agents* writes `AGENTS.md`/`CLAUDE.md`
+  next to the project, explaining `catavan_agent.py`: the agent reads the edited timeline as text, marks retakes and
+  suggests images, videos, animations, layout changes, sound effects, music and on-screen text for stretches of
+  speech (also as real files from a resources folder). Saying "start" to the agent makes it do a whole first pass.
+  The suggestions show as colored zones on their own tracks, follow every edit, and the **AI** button hides them; the
+  × of a zone dismisses it, and the agent sees that.
 
 ### Mouse
 
 - **The mouse wheel zooms the timeline** and Ctrl+wheel scrolls it, the other way round from Kdenlive.
 - **Zoom centers on the action cursor**, or on the playhead when there is no action cursor, not on the mouse.
+
+### Timeline performance
+
+- Dropping a dragged clip on a large project took about 2 seconds (the timeline colors were recomputed for every
+  clip); now it's immediate.
+- Dragging no longer lags behind the mouse on long drags (only the last mouse position of each step is processed).
+- Zooming a project with hundreds of clips is lighter: only the clips in view follow the zoom. Video thumbnails can
+  be limited to clips wider than a thumbnail (menu of the video thumbnails button), which saves more.
+- With Auto Ripple or crossfades, the edges where the dragged clips were no longer attract the snap when zoomed out.
 
 ### Layout
 
@@ -132,6 +188,9 @@ monitors behave.
   need more.
 - **GPU (optional):** an NVIDIA card makes rendering much faster, with hardware decoding (needs about 1.5 GB of free
   video memory) and the NVENC encoders.
+- **AI transcription** (AI Editing): fastest on an NVIDIA GeForce 20 series or newer (CUDA). Other GPUs (Intel and
+  AMD, integrated ones included, and older NVIDIA cards) run it through Vulkan; without a usable GPU it runs on the
+  CPU, in about the length of the speech or longer.
 - **Low on memory?** Lower the thread count in *Parallel Processing* in the render window (two threads give most of
   the speed), or turn hardware decoding off (*Settings → Run Config Wizard…*).
 
@@ -163,7 +222,8 @@ QSV) and keep their settings apart from an installed Kdenlive.
 
 ## Installing on Windows
 
-Download from the [Releases](https://github.com/Matheus290/Catavan/releases) page (Windows 10 or 11, 64-bit):
+Download from the [Releases](https://github.com/Matheus290/Catavan/releases) page (Windows 10 or 11, 64-bit; the
+0.4.0 packages are coming soon):
 
 - **Installer** (`Catavan-*-windows-x86_64-setup.exe`): installs into `Program Files` with Start menu and desktop
   shortcuts, and adds Catavan to the "Open with" list of `.kdenlive` projects without changing their default app.
@@ -226,6 +286,9 @@ DEVELOPMENT.md  how each feature works, decisions, tests
 - **Cutting inside a crossfade** (also in Kdenlive) could leave the track in a broken state: fixed in 0.3.0 (the cut
   keeps the crossfade on the side it belongs to). If a cut near a crossfade still looks wrong, undo (Ctrl+Z) and please
   report it.
+
+- **AI engine on Windows:** new in 0.4.0 and the least tested part. If *AI Setup… → Install* fails, please report it
+  with the text of the installation window.
 
 ## Reporting bugs
 

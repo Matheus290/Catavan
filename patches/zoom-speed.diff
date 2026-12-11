@@ -1,0 +1,2345 @@
+--- a/kdenlive-26.08.2/src/timeline2/view/qml/Clip.qml
++++ b/kdenlive-26.08.2/src/timeline2/view/qml/Clip.qml
+@@ -31,7 +31,24 @@
+     required property K.TimelineItemModel controller
+     required property bool isPanning
+ 
+-    required property real timeScale
++    // Catavan: follows the timeline zoom only while the clip is visible. A zoom step used to update all the clips of the
++    // project (723 in a cut recording: position, width and dozens of bindings each, ~160 ms per step); a hidden clip
++    // keeps its last zoom and catches up when it shows (onTimeScaleChanged places it from displayStart).
++    property real timeScale: clipRoot.timeline.scaleFactor
++    Binding on timeScale {
++        when: clipRoot.visible
++        // Not reading scaleFactor while hidden: a Binding evaluates its value even when inactive
++        value: clipRoot.visible ? clipRoot.timeline.scaleFactor : clipRoot.timeScale
++        restoreMode: Binding.RestoreNone
++    }
++    Component.onCompleted: {
++        // A clip created during a drag (the drop preview) starts with its fake position
++        clipRoot.fakeStart = clipRoot.fakePosition
++        if (!clipRoot.visible) {
++            // A plain value: the initial binding would keep following the zoom while hidden
++            clipRoot.timeScale = clipRoot.timeScale
++        }
++    }
+     required property string clipName
+     required property string tagColor
+     required property string clipResource
+@@ -87,10 +104,20 @@
+     property double xIntegerOffset: 0
+     property bool isLocked: parentTrack && parentTrack.isLocked === true
+     property color borderColor: "#000000"
++    // Catavan (clipHighlight): the mouse is over the clip
++    property bool hovered: K.KdenliveSettings.clipHighlight && mouseArea.containsMouse
+     property bool isComposition: false
+     property int slipOffset: boundValue(outPoint - maxDuration + 1, root.trimmingOffset, inPoint)
+-    visible: fakeTid > -1 || (scrollView.lastVisibleFrame > clipRoot.modelStart && scrollView.firstVisibleFrame <= (clipRoot.modelStart + clipRoot.clipDuration))
+-    property int scrollStart: visible ? scrollView.contentX - (clipRoot.modelStart * timeScale) : 0
++    // Catavan: where the clip is drawn; a fake move on its own track (drop preview inserted at the end of the timeline,
++    // then moved under the mouse) only changes fakePosition, so the culling must use it, not modelStart.
++    // fakeStart is the fake position of the current drag: several ends of a drag clear the fake position in the model
++    // without notifying it, so the role can keep an old value; a real move (modelStart) ends the drag for the clip.
++    // With the stale value, a zoom (or the clip coming into view) drew the clip where the drag had left it: it looked
++    // cut, with a gap, though it played in place.
++    property int fakeStart: -1
++    readonly property int displayStart: fakeStart > -1 ? fakeStart : modelStart
++    visible: fakeTid > -1 || (scrollView.lastVisibleFrame > clipRoot.displayStart && scrollView.firstVisibleFrame <= (clipRoot.displayStart + clipRoot.clipDuration))
++    property int scrollStart: visible ? scrollView.contentX - (clipRoot.displayStart * timeScale) : 0
+     readonly property bool trimInProgress: trimInMixArea.pressed || trimInMouseArea.pressed || trimOutMouseArea.pressed
+     readonly property bool isUserInteracting: mouseArea.pressed || mixArea.pressed || trimInProgress || fadeInMouseArea.pressed || fadeOutMouseArea.pressed
+     readonly property bool hideClipViews: !visible || clipRoot.width < root.minClipWidthForViews
+@@ -172,6 +199,27 @@
+         }
+     }
+ 
++    // Catavan (overlapCrossfade): draw the mix with frames while the clip before is trimmed by its mix handle or one of
++    // the two clips is dragged (-1: as the model has it, 0: hidden)
++    // Catavan (overlapCrossfade): the end of this clip under the clip it crossfades with, while one of the two is dragged
++    // (-1: as the model has it); the thumbnails stop there
++    property int mixEndPreview: -1
++    function previewMixEnd(frames) {
++        mixEndPreview = frames
++    }
++    // -1: no preview; else the mix frames drawn (the right mix handle, the end of the clip before, goes there too)
++    property int mixPreviewFrames: -1
++    function previewMix(frames) {
++        mixPreviewFrames = frames < 0 ? -1 : frames
++        if (frames < 0) {
++            mixContainer.width = Qt.binding(() => clipRoot.mixDuration * clipRoot.timeScale)
++            mixContainer.visible = true
++        } else {
++            mixContainer.width = frames * clipRoot.timeScale
++            mixContainer.visible = frames > 0
++        }
++    }
++
+     onClipDurationChanged: {
+         width = clipDuration * timeScale
+         if (parentTrack && parentTrack.isAudio && thumbsLoader.item) {
+@@ -181,25 +229,41 @@
+     }
+ 
+     onModelStartChanged: {
++        fakeStart = -1
+         x = modelStart * timeScale
+         xIntegerOffset = Math.ceil(x) - x
+     }
+ 
+     onFakePositionChanged: {
++        fakeStart = fakePosition
+         if (fakePosition > -1) {
+             x = fakePosition * timeScale
+             xIntegerOffset = Math.ceil(x) - x
++        } else {
++            // Catavan: end of a fake move that left the clip where it was
++            x = modelStart * timeScale
++            xIntegerOffset = Math.ceil(x) - x
+         }
+     }
++    // Catavan: the item of the track that holds the clip while it is in the drag container
++    property Item trackHolder: null
+     onFakeTidChanged: {
+         if (clipRoot.fakeTid > -1 && parentTrack) {
+             if (clipRoot.parent != dragContainer) {
+                 // Clip is parented to a track, reparent to allow moving outside of the track
++                clipRoot.trackHolder = clipRoot.parent
+                 clipRoot.parent = dragContainer
+             }
+             clipRoot.y = Logic.getTrackById(clipRoot.fakeTid).y
+             clipRoot.height = Logic.getTrackById(clipRoot.fakeTid).height
+         } else if (parentTrack) {
++            // Catavan: a fake move that ends with the clip on its own track keeps this item, which would stay in the
++            // drag container: drawn where the drag left it and out of reach of clicks (after a track insertion it even
++            // shows on another track). Back into its track.
++            if (clipRoot.parent == dragContainer && clipRoot.trackHolder) {
++                clipRoot.parent = clipRoot.trackHolder
++                clipRoot.y = 0
++            }
+             clipRoot.height = Qt.binding(function () {
+                 return parentTrack.height
+             })
+@@ -217,7 +281,7 @@
+     }
+ 
+     onTimeScaleChanged: {
+-        x = modelStart * clipRoot.timeScale;
++        x = displayStart * clipRoot.timeScale;
+         xIntegerOffset = Math.ceil(x) - x
+         width = clipDuration * clipRoot.timeScale;
+         if (clipRoot.visible) {
+@@ -248,6 +312,15 @@
+         clipRoot.timeline.showToolTip(text)
+     }
+ 
++    // Catavan (clipHighlight): a hovered clip is a bit lighter and paler, in its own color
++    function hoverColor(c) {
++        if (!clipRoot.hovered) {
++            return c
++        }
++        // hslHue is -1 for grays
++        return Qt.hsla(Math.max(0, c.hslHue), c.hslSaturation * 0.8, Math.min(1, c.hslLightness + 0.08), c.a)
++    }
++
+     function getColor() {
+         if (clipRoot.clipState === K.PlaylistState.Disabled) {
+             return '#888'
+@@ -310,7 +383,8 @@
+     }
+     MouseArea {
+         id: mouseArea
+-        enabled: !clipRoot.isPanning && (K.Core.activeTool === K.ToolType.SelectTool || K.Core.activeTool === K.ToolType.RippleTool)
++        // Catavan: no clip menu during the pause pre-edit
++        enabled: !clipRoot.isPanning && !clipRoot.timeline.pauseMode && (K.Core.activeTool === K.ToolType.SelectTool || K.Core.activeTool === K.ToolType.RippleTool)
+         anchors.fill: clipRoot
+         acceptedButtons: Qt.RightButton
+         hoverEnabled: !clipRoot.isPanning && (K.Core.activeTool === K.ToolType.SelectTool || K.Core.activeTool === K.ToolType.RippleTool)
+@@ -321,6 +395,8 @@
+                 if (clipRoot.timeline.selection.indexOf(clipRoot.clipId) === -1) {
+                     clipRoot.controller.requestAddToSelection(clipRoot.clipId, true)
+                 }
++                // Catavan (ungroupSelectedOnly): Ungroup in the menu takes this clip out of its group
++                clipRoot.timeline.setClickedItem(clipRoot.clipId, false)
+                 root.clickFrame = Math.round(mouse.x / clipRoot.timeline.scaleFactor)
+                 root.showClipMenu(clipRoot.clipId)
+             }
+@@ -422,7 +498,7 @@
+             id: thumbsLoader
+             anchors.fill: parent
+             anchors.leftMargin: clipRoot.parentTrack.isAudio ? clipRoot.xIntegerOffset : itemBorder.border.width + mixContainer.width
+-            anchors.rightMargin: clipRoot.parentTrack.isAudio ? clipRoot.width - Math.floor(clipRoot.width) : itemBorder.border.width + clipRoot.mixEndDuration * clipRoot.timeScale
++            anchors.rightMargin: clipRoot.parentTrack.isAudio ? clipRoot.width - Math.floor(clipRoot.width) : itemBorder.border.width + (clipRoot.mixEndPreview > -1 ? clipRoot.mixEndPreview : clipRoot.mixEndDuration) * clipRoot.timeScale
+             anchors.topMargin: itemBorder.border.width
+             anchors.bottomMargin: itemBorder.border.width
+ 
+@@ -456,6 +532,10 @@
+                 }
+ 
+                 if (clipRoot.selected) {
++                    // Catavan (clipHighlight): the clicked clip keeps the bright selection color, the others are darker
++                    if (K.KdenliveSettings.clipHighlight && root.mainItemId != clipRoot.clipId) {
++                        return Qt.darker(clipRoot.timeline.selectionColor, 1.6)
++                    }
+                     return clipRoot.timeline.selectionColor
+                 }
+ 
+@@ -528,7 +608,8 @@
+                     color: mixSelected ? Qt.rgba(clipRoot.timeline.selectionColor.r, clipRoot.timeline.selectionColor.g, clipRoot.timeline.selectionColor.b, 0.5) : "transparent"
+                     Loader {
+                         active: mixBackground.visible && container.handleVisible && mixContainer.width > 2 * K.UiUtils.baseSizeMedium
+-                        asynchronous: true
++                        // Catavan (overlapCrossfade): not async, the mix follows the drag
++                        asynchronous: false
+                         anchors.fill: mixBackground
+                         sourceComponent: MixShape {}
+                     }
+@@ -539,6 +620,8 @@
+                     radius: 3
+                     Rectangle {
+                         id: mixCutPos
++                        // Catavan (overlapCrossfade): the crossfade is the overlap, it has no visible cut
++                        visible: !K.KdenliveSettings.overlapCrossfade
+                         anchors.right: parent.right
+                         anchors.rightMargin: clipRoot.mixCut * clipRoot.timeScale
+                         anchors.top: parent.top
+@@ -566,7 +649,9 @@
+                             }
+                         }
+                         onEntered: {
+-                            var text = KI18n.i18n("Mix duration: %1, Cut at: %2".arg(clipRoot.timeline.simplifiedTC(clipRoot.mixDuration))
++                            var text = K.KdenliveSettings.overlapCrossfade
++                            ? KI18n.i18n("Mix duration: %1", clipRoot.timeline.simplifiedTC(clipRoot.mixDuration))
++                            : KI18n.i18n("Mix duration: %1, Cut at: %2".arg(clipRoot.timeline.simplifiedTC(clipRoot.mixDuration))
+                             .arg(clipRoot.timeline.simplifiedTC(clipRoot.mixDuration - clipRoot.mixCut)))
+                             clipRoot.timeline.showToolTip(text)
+                         }
+@@ -575,33 +660,81 @@
+                         // Right mix resize handle
+                         id: trimInMixArea
+                         anchors.left: parent.left
+-                        anchors.leftMargin: clipRoot.mixDuration * clipRoot.timeScale
++                        anchors.leftMargin: (clipRoot.mixPreviewFrames > -1 ? clipRoot.mixPreviewFrames : clipRoot.mixDuration) * clipRoot.timeScale
+                         height: parent.height
+                         width: K.UiUtils.baseSizeMedium / 2
+                         visible: K.Core.activeTool === K.ToolType.SelectTool
+                         property int previousMix
++                        // Catavan (overlapCrossfade): this handle is the end of the clip before, trimmed as an edge (-1: the mix resize)
++                        property int crossfadeFirstDuration: -1
++                        // Catavan (overlapCrossfade): the clips (and mixes) drawn as the preview plans them, put back on release
++                        property var crossfadeDrawnClips: []
++                        property var crossfadeDrawnMixes: []
+                         enabled: !clipRoot.isPanning && !clipRoot.isLocked && mixArea.enabled && (pressed || container.handleVisible)
+                         hoverEnabled: !clipRoot.isPanning
+                         drag.target: trimInMixArea
+                         drag.axis: Drag.XAxis
+                         drag.smoothed: false
+                         drag.maximumX: clipRoot.width
+-                        drag.minimumX: (clipRoot.mixDuration - clipRoot.mixCut) * clipRoot.timeScale
++                        drag.minimumX: K.KdenliveSettings.overlapCrossfade ? -clipRoot.x : (clipRoot.mixDuration - clipRoot.mixCut) * clipRoot.timeScale
+                         property bool sizeChanged: false
+                         cursorShape: (containsMouse ? Qt.SizeHorCursor : Qt.ClosedHandCursor)
++                        // Catavan (overlapCrossfade): the handle does not trim live, draw the clip before and the grouped
++                        // clips where the preview puts them (ending at the edge, or at the clip they crossfade with)
++                        function drawCrossfadeTrim(items) {
++                            restoreCrossfadeDrawing()
++                            if (items === undefined) {
++                                return
++                            }
++                            for (let i = 0; i < items.length; i++) {
++                                let data = items[i]
++                                let clipItem = root.getClipItemById(data.trackId, data.id)
++                                if (clipItem) {
++                                    clipItem.width = Math.max(1, data.end - data.start) * clipItem.timeScale
++                                    crossfadeDrawnClips.push(clipItem)
++                                }
++                                if (data.mixClipId > -1 && data.mixClipId !== clipRoot.clipId) {
++                                    let mixItem = root.getClipItemById(data.trackId, data.mixClipId)
++                                    if (mixItem) {
++                                        mixItem.previewMix(data.mixFrames)
++                                        crossfadeDrawnMixes.push(mixItem)
++                                    }
++                                }
++                            }
++                        }
++                        function restoreCrossfadeDrawing() {
++                            for (let i = 0; i < crossfadeDrawnClips.length; i++) {
++                                crossfadeDrawnClips[i].width = crossfadeDrawnClips[i].clipDuration * crossfadeDrawnClips[i].timeScale
++                            }
++                            for (let i = 0; i < crossfadeDrawnMixes.length; i++) {
++                                crossfadeDrawnMixes[i].previewMix(-1)
++                            }
++                            crossfadeDrawnClips = []
++                            crossfadeDrawnMixes = []
++                        }
+                         onPressed: (mouse) => {
+                             if (mouse.modifiers & Qt.ControlModifier && (K.Core.activeTool === K.ToolType.SelectTool || K.Core.activeTool === K.ToolType.RippleTool)) {
+                                 mouse.accepted = false
+                                 return
+                             }
+                             previousMix = clipRoot.mixDuration
++                            crossfadeFirstDuration = clipRoot.timeline.autoRippleActive() ? -1 : clipRoot.controller.crossfadeTrimBeginMix(clipRoot.clipId, mouse.modifiers & Qt.ShiftModifier)
+                             mixOut.color = 'red'
+                             anchors.left = undefined
+                             parent.anchors.right = undefined
+                             mixCutPos.anchors.right = undefined
+                         }
+                         onReleased: mouse => {
+-                            if (sizeChanged) {
++                            if (crossfadeFirstDuration > -1) {
++                                root.crossfadePreviews = []
++                                if (sizeChanged) {
++                                    clipRoot.controller.requestCrossfadeTrim()
++                                }
++                                clipRoot.controller.crossfadeTrimBegin(-1, true, false)
++                                crossfadeFirstDuration = -1
++                                restoreCrossfadeDrawing()
++                                sizeChanged = false
++                            } else if (sizeChanged) {
+                                 clipRoot.controller.resizeStartMix(clipRoot.clipId, Math.round(Math.max(0, x) / clipRoot.timeScale), mouse.modifiers & Qt.ShiftModifier)
+                                 sizeChanged = false
+                             }
+@@ -616,6 +749,17 @@
+                                 return
+                             }
+                             var currentFrame = Math.round(x / clipRoot.timeScale)
++                            if (crossfadeFirstDuration > -1) {
++                                // Catavan (overlapCrossfade): the end of the clip before goes where the handle is
++                                let crossfadeTrim = clipRoot.controller.crossfadeTrimPreview(crossfadeFirstDuration + currentFrame - previousMix, root.snapping)
++                                root.crossfadePreviews = crossfadeTrim.overlaps
++                                sizeChanged = crossfadeTrim.pending
++                                let mixFrames = crossfadeTrim.duration - crossfadeFirstDuration + previousMix
++                                parent.width = Math.max(0, mixFrames) * clipRoot.timeScale
++                                drawCrossfadeTrim(crossfadeTrim.items)
++                                clipRoot.timeline.showToolTip(KI18n.i18n("Mix duration: %1", clipRoot.timeline.simplifiedTC(Math.max(0, mixFrames))))
++                                return
++                            }
+                             if (currentFrame != previousMix) {
+                                 parent.width = currentFrame * clipRoot.timeScale
+                                 sizeChanged = true
+@@ -627,7 +771,7 @@
+                             } else {
+                                 clipRoot.timeline.showToolTip(KI18n.i18n("Mix duration: %1", clipRoot.timeline.simplifiedTC(currentFrame)))
+                             }
+-                            if (x < mixCutPos.x) {
++                            if (x < (K.KdenliveSettings.overlapCrossfade ? 0 : mixCutPos.x)) {
+                                 // This will delete the mix
+                                 mixBackground.anchors.bottom = mixContainer.top
+                             } else {
+@@ -676,17 +820,72 @@
+                     property bool hasRange: false
+                     property real duration: 0
+                     property int id
+-                    width: hasRange ? Math.max(1, Math.round(duration / clipRoot.speed * clipRoot.timeScale)) : 1
+-                    height: hasRange ? textMetrics.height + 2 : container.height
++                    property int markerType: 0
++                    // Catavan: pauses marked by the pause detection cover the clip height (categories 90-93; 94 = suggested cut, red)
++                    property bool isPause: hasRange && markerType >= 90 && markerType <= 94
++                    property bool pauseSelected: isPause && clipRoot.timeline.pauseSelection.indexOf(clipRoot.binId + ':' + position) !== -1
++                    // Catavan: a range marker being resized on any clip of the same bin clip is drawn with the new range
++                    property var preview: clipRoot.timeline.markerPreview
++                    property bool previewing: hasRange && preview.length === 4 && preview[0] === clipRoot.binId && preview[1] === position
++                    property real shownPosition: previewing ? preview[2] : position
++                    property real shownDuration: previewing ? preview[3] : duration
++                    // Catavan: where a pause mark shows on the timeline, as the editor sees it: [first visible frame,
++                    // last + 1] over the pieces of this media (parts already cut don't count). Its edges are dragged
++                    // there, not on the source range.
++                    // (layout: what the span depends on besides the range, so that it is computed again when it changes)
++                    property var span: isPause ? markSpan(Math.round(shownPosition), Math.round(shownPosition + shownDuration),
++                                                          [clipRoot.modelStart, clipRoot.inPoint, clipRoot.clipDuration, root.pauseRevision]) : []
++                    function markSpan(start, end, layout) {
++                        return clipRoot.timeline.pauseMarkSpan(clipRoot.clipId, start, end)
++                    }
++                    property bool spanStartHere: span.length === 2 && span[0] >= clipRoot.modelStart && span[0] < clipRoot.modelStart + clipRoot.clipDuration
++                    property bool spanEndHere: span.length === 2 && span[1] > clipRoot.modelStart && span[1] <= clipRoot.modelStart + clipRoot.clipDuration
++                    // Visible part of the mark in this piece, in its own coordinates
++                    property real visibleLeft: Math.max(0, -x)
++                    property real visibleRight: parent ? Math.min(width, parent.width - x) : width
++                    function timelineX(frame) {
++                        return (frame - clipRoot.modelStart) * clipRoot.timeScale - itemBorder.border.width - x
++                    }
++                    // Catavan: pause and cut marks keep a visible width when the timeline is zoomed out
++                    width: hasRange ? Math.max(markerType === 94 ? 6 : isPause ? 2 : 1, Math.round(shownDuration / clipRoot.speed * clipRoot.timeScale)) : 1
++                    height: isPause ? container.height : hasRange ? textMetrics.height + 2 : container.height
+                     x: clipRoot.speed < 0
+-                    ? (clipRoot.maxDuration - clipRoot.inPoint) * clipRoot.timeScale + (Math.round(position / clipRoot.speed)) * clipRoot.timeScale - itemBorder.border.width
+-                    : (Math.round(position / clipRoot.speed) - clipRoot.inPoint) * clipRoot.timeScale - itemBorder.border.width;
+-                    y: hasRange ? Math.min(label.height, container.height - textMetrics.height) : 0
+-                    color: hasRange ? Qt.rgba(markerColor.r, markerColor.g, markerColor.b, 0.7) : markerColor
+-                    border.color: hasRange ? markerColor : "transparent"
+-                    border.width: hasRange ? 1 : 0
++                    ? (clipRoot.maxDuration - clipRoot.inPoint) * clipRoot.timeScale + (Math.round(shownPosition / clipRoot.speed)) * clipRoot.timeScale - itemBorder.border.width
++                    : (Math.round(shownPosition / clipRoot.speed) - clipRoot.inPoint) * clipRoot.timeScale - itemBorder.border.width;
++                    y: isPause ? 0 : hasRange ? Math.min(label.height, container.height - textMetrics.height) : 0
++                    color: isPause ? Qt.rgba(markerColor.r, markerColor.g, markerColor.b, pauseSelected ? 0.7 : pauseHover.containsMouse ? 0.6 : markerType === 94 ? 0.5 : 0.35) : hasRange ? Qt.rgba(markerColor.r, markerColor.g, markerColor.b, 0.7) : markerColor
++                    border.color: pauseSelected ? "white" : hasRange ? markerColor : "transparent"
++                    border.width: pauseSelected ? 2 : hasRange ? 1 : 0
+                     radius: hasRange ? 2 : 0
+ 
++                    MouseArea {
++                        // Catavan: hovering a pause shows the button that unmarks it. In the pause
++                        // pre-edit a click selects the mark (Delete then keeps that part) and moves
++                        // the playhead to it; otherwise clicks go to the clip below.
++                        id: pauseHover
++                        anchors.fill: parent
++                        visible: markerBase.isPause
++                        enabled: markerBase.isPause && !clipRoot.isPanning
++                        hoverEnabled: true
++                        acceptedButtons: clipRoot.timeline.pauseMode ? Qt.LeftButton : Qt.NoButton
++                        cursorShape: clipRoot.timeline.pauseMode ? Qt.PointingHandCursor : Qt.ArrowCursor
++                        // Catavan: the × that unmarks it floats over the timeline at the visible end of the mark, so that
++                        // a narrow last piece does not hide it (Timeline.qml, pauseUnmark)
++                        onContainsMouseChanged: {
++                            if (containsMouse && markerBase.span.length === 2) {
++                                var end = markerBase.mapToItem(root, markerBase.timelineX(markerBase.span[1]), 0)
++                                root.pauseMarkHovered({clipId: clipRoot.clipId, position: markerBase.position, x: end.x, y: end.y,
++                                                       height: markerBase.height, color: markerBase.markerColor})
++                            } else if (!containsMouse) {
++                                root.pauseMarkLeft()
++                            }
++                        }
++                        onClicked: (mouse) => {
++                            clipRoot.timeline.selectPauseMark(clipRoot.clipId, markerBase.position, mouse.modifiers & (Qt.ShiftModifier | Qt.ControlModifier))
++                            proxy.position = clipRoot.modelStart + Math.round(markerBase.position / clipRoot.speed) - clipRoot.inPoint
++                            root.forceActiveFocus()
++                        }
++                    }
+                     Rectangle {
+                         visible: markerBase.hasRange
+                         x: 0
+@@ -750,7 +949,8 @@
+                             acceptedButtons: Qt.LeftButton
+                             property bool shiftTrim: false
+                             hoverEnabled: !clipRoot.isPanning
+-                            enabled: !clipRoot.isPanning
++                            // Catavan: in the pause pre-edit the label of a pause belongs to the mark (select it)
++                            enabled: !clipRoot.isPanning && !(markerBase.isPause && clipRoot.timeline.pauseMode)
+                             cursorShape: pressed ? Qt.ClosedHandCursor : Qt.PointingHandCursor
+                             ToolTip.visible: containsMouse
+                             ToolTip.text: markerBase.markerText
+@@ -823,10 +1023,11 @@
+                     // Left resize handle for range markers
+                     Rectangle {
+                         id: leftResizeHandle
+-                        visible: markerBase.hasRange && markerBase.width > 10
++                        // Catavan: a pause mark's edge is where it starts on the timeline (kept while dragged away)
++                        visible: markerBase.hasRange && (markerBase.isPause ? markerBase.spanStartHere || leftResizeArea.isResizing : markerBase.width > 10)
+                         width: 4
+                         height: markerBase.height
+-                        x: 0
++                        x: markerBase.isPause && markerBase.spanStartHere ? markerBase.timelineX(markerBase.span[0]) : 0
+                         y: 0
+                         color: Qt.darker(markerBase.markerColor, 1.3)
+                         opacity: leftResizeArea.containsMouse || leftResizeArea.isResizing ? 0.8 : 0.5
+@@ -861,6 +1062,13 @@
+                                 startPosition = markerBase.position
+                                 originalEndPosition = markerBase.position + markerBase.duration
+                                 cursorShape = Qt.SizeHorCursor
++                                // Catavan: the resize is previewed on every clip showing this marker (video and audio)
++                                clipRoot.timeline.setMarkerPreview(clipRoot.binId, startPosition, startPosition, startDuration)
++                                if (markerBase.isPause) {
++                                    clipRoot.timeline.setPauseDragging(true)
++                                    root.pauseDragFrame = startPosition
++                                    root.pauseDragBin = clipRoot.binId
++                                }
+                             }
+                             
+                             onPositionChanged: {
+@@ -868,12 +1076,21 @@
+                                     var globalCurrentX = mapToGlobal(Qt.point(mouseX, 0)).x
+                                     var realDeltaX = globalCurrentX - globalStartX
+                                     
+-                                    var deltaFrames = Math.round(realDeltaX / clipRoot.timeScale * clipRoot.speed)
+-                                    var newStartPosition = Math.max(clipRoot.inPoint * clipRoot.speed, startPosition + deltaFrames)
++                                    var newStartPosition
++                                    if (markerBase.isPause) {
++                                        // Catavan: follow the timeline, over the pieces of the media
++                                        var source = clipRoot.timeline.pauseSourceFrame(clipRoot.clipId, clipRoot.modelStart + Math.round(mapToItem(clipRoot, mouseX, 0).x / clipRoot.timeScale), false)
++                                        if (source < 0) {
++                                            return
++                                        }
++                                        newStartPosition = Math.min(source, originalEndPosition - 1)
++                                    } else {
++                                        var deltaFrames = Math.round(realDeltaX / clipRoot.timeScale * clipRoot.speed)
++                                        newStartPosition = Math.max(clipRoot.inPoint * clipRoot.speed, startPosition + deltaFrames)
++                                    }
+                                     var newDuration = Math.max(1, originalEndPosition - newStartPosition)
+                                     
+-                                    markerBase.position = newStartPosition
+-                                    markerBase.duration = newDuration
++                                    clipRoot.timeline.setMarkerPreview(clipRoot.binId, startPosition, newStartPosition, newDuration)
+                                     
+                                     cursorShape = Qt.SizeHorCursor
+                                 }
+@@ -881,10 +1098,18 @@
+                             
+                             onReleased: {
+                                 if (isResizing) {
+-                                    clipRoot.timeline.resizeMarker(clipRoot.clipId, startPosition, markerBase.duration, true, markerBase.position)
++                                    // Copy the values first: the list reads the live property, which is cleared next
++                                    var p = clipRoot.timeline.markerPreview
++                                    var valid = p.length === 4
++                                    var newPos = valid ? Number(p[2]) : startPosition
++                                    var newDur = valid ? Number(p[3]) : startDuration
++                                    clipRoot.timeline.clearMarkerPreview()
++                                    root.pauseDragBin = -1
++                                    clipRoot.timeline.setPauseDragging(false)
++                                    if (newPos !== startPosition || newDur !== startDuration) {
++                                        clipRoot.timeline.resizeMarker(clipRoot.clipId, startPosition, newDur, true, newPos)
++                                    }
+                                     isResizing = false
+-                                    markerBase.position = Qt.binding(function() { return loader.modelData.frame })
+-                                    markerBase.duration = Qt.binding(function() { return loader.modelData.duration || 0 })
+                                     
+                                     cursorShape = Qt.SizeHorCursor
+                                 }
+@@ -893,8 +1118,9 @@
+                             onCanceled: {
+                                 if (isResizing) {
+                                     isResizing = false
+-                                    markerBase.position = Qt.binding(function() { return loader.modelData.frame })
+-                                    markerBase.duration = Qt.binding(function() { return loader.modelData.duration || 0 })
++                                    clipRoot.timeline.clearMarkerPreview()
++                                    root.pauseDragBin = -1
++                                    clipRoot.timeline.setPauseDragging(false)
+                                 }
+                             }
+                         }
+@@ -903,10 +1129,11 @@
+                     // Right resize handle for range markers
+                     Rectangle {
+                         id: rightResizeHandle
+-                        visible: markerBase.hasRange && markerBase.width > 10
++                        // Catavan: a pause mark's edge is where it ends on the timeline (kept while dragged away)
++                        visible: markerBase.hasRange && (markerBase.isPause ? markerBase.spanEndHere || rightResizeArea.isResizing : markerBase.width > 10)
+                         width: 4
+                         height: markerBase.height
+-                        anchors.right: parent.right
++                        x: (markerBase.isPause && markerBase.spanEndHere ? markerBase.timelineX(markerBase.span[1]) : markerBase.width) - width
+                         y: 0
+                         color: Qt.darker(markerBase.markerColor, 1.3)
+                         opacity: rightResizeArea.containsMouse || rightResizeArea.isResizing ? 0.8 : 0.5
+@@ -939,6 +1166,13 @@
+                                 startDuration = markerBase.duration
+                                 startPosition = markerBase.position
+                                 cursorShape = Qt.SizeHorCursor
++                                // Catavan: the resize is previewed on every clip showing this marker (video and audio)
++                                clipRoot.timeline.setMarkerPreview(clipRoot.binId, startPosition, startPosition, startDuration)
++                                if (markerBase.isPause) {
++                                    clipRoot.timeline.setPauseDragging(true)
++                                    root.pauseDragFrame = startPosition
++                                    root.pauseDragBin = clipRoot.binId
++                                }
+                             }
+                             
+                             onPositionChanged: {
+@@ -946,11 +1180,21 @@
+                                     var globalCurrentX = mapToGlobal(Qt.point(mouseX, 0)).x
+                                     var realDeltaX = globalCurrentX - globalStartX
+                                     
+-                                    var deltaFrames = Math.round(realDeltaX / clipRoot.timeScale * clipRoot.speed)
+-                                    var maxEnd = (clipRoot.inPoint + clipRoot.outPoint) * clipRoot.speed
+-                                    var newDuration = Math.max(1, Math.min(startDuration + deltaFrames, maxEnd - startPosition))
++                                    var newDuration
++                                    if (markerBase.isPause) {
++                                        // Catavan: follow the timeline, over the pieces of the media
++                                        var source = clipRoot.timeline.pauseSourceFrame(clipRoot.clipId, clipRoot.modelStart + Math.round(mapToItem(clipRoot, mouseX, 0).x / clipRoot.timeScale), true)
++                                        if (source < 0) {
++                                            return
++                                        }
++                                        newDuration = Math.max(1, source - startPosition)
++                                    } else {
++                                        var deltaFrames = Math.round(realDeltaX / clipRoot.timeScale * clipRoot.speed)
++                                        var maxEnd = (clipRoot.inPoint + clipRoot.outPoint) * clipRoot.speed
++                                        newDuration = Math.max(1, Math.min(startDuration + deltaFrames, maxEnd - startPosition))
++                                    }
+                                     
+-                                    markerBase.duration = newDuration
++                                    clipRoot.timeline.setMarkerPreview(clipRoot.binId, startPosition, startPosition, newDuration)
+                                     
+                                     cursorShape = Qt.SizeHorCursor
+                                 }
+@@ -958,10 +1202,15 @@
+                             
+                             onReleased: {
+                                 if (isResizing) {
+-                                    clipRoot.timeline.resizeMarker(clipRoot.clipId, startPosition, markerBase.duration, false)
++                                    var p = clipRoot.timeline.markerPreview
++                                    var newDur = p.length === 4 ? Number(p[3]) : startDuration
++                                    clipRoot.timeline.clearMarkerPreview()
++                                    root.pauseDragBin = -1
++                                    clipRoot.timeline.setPauseDragging(false)
++                                    if (newDur !== startDuration) {
++                                        clipRoot.timeline.resizeMarker(clipRoot.clipId, startPosition, newDur, false)
++                                    }
+                                     isResizing = false
+-                                    markerBase.position = Qt.binding(function() { return loader.modelData.frame })
+-                                    markerBase.duration = Qt.binding(function() { return loader.modelData.duration || 0 })
+                                     
+                                     cursorShape = Qt.SizeHorCursor
+                                 }
+@@ -970,8 +1219,9 @@
+                             onCanceled: {
+                                 if (isResizing) {
+                                     isResizing = false
+-                                    markerBase.position = Qt.binding(function() { return loader.modelData.frame })
+-                                    markerBase.duration = Qt.binding(function() { return loader.modelData.duration || 0 })
++                                    clipRoot.timeline.clearMarkerPreview()
++                                    root.pauseDragBin = -1
++                                    clipRoot.timeline.setPauseDragging(false)
+                                 }
+                             }
+                         }
+@@ -992,9 +1242,20 @@
+                     delegate: Loader {
+                         id: loader
+                         required property var modelData
+-                        property bool isInside: modelData.frame > clipRoot.inPoint && modelData.frame < clipRoot.outPoint
++                        // Catavan: a pause mark shows whenever its range meets the clip (source frames)
++                        property bool isPause: modelData.hasRange && modelData.type >= 90 && modelData.type <= 94
++                        property bool isInside: (isPause ? (modelData.frame + modelData.duration > clipRoot.inPoint * clipRoot.speed && modelData.frame < (clipRoot.outPoint + 1) * clipRoot.speed)
++                                                        : (modelData.frame > clipRoot.inPoint && modelData.frame < clipRoot.outPoint))
++                                                 // Catavan: a pause mark being resized shows on the pieces of its media in view, so that it
++                                                 // follows the mouse over them. The cheap tests come first: this binding exists for every mark
++                                                 // of every piece, and only the dragged mark reads the scroll position.
++                                                 || (isPause && root.pauseDragFrame === modelData.frame && root.pauseDragBin === clipRoot.binId
++                                                     && clipRoot.x + clipRoot.width >= root.pauseViewStart && clipRoot.x <= root.pauseViewEnd)
+                         asynchronous: true
+-                        active: clipRoot.visible && isInside
++                        // Catavan: a suggested cut (red) covers the pauses inside it
++                        z: modelData.type === 94 ? 1 : 0
++                        // Catavan: pause marks are drawn by the timeline over every track (pauseZones in Timeline.qml)
++                        active: clipRoot.visible && isInside && !isPause
+                         Binding {
+                             target: loader.item
+                             property: "position"
+@@ -1031,6 +1292,12 @@
+                             value: loader.modelData.id
+                             when: loader.isInside && loader.status == Loader.Ready
+                         }
++                        Binding {
++                            target: loader.item
++                            property: "markerType"
++                            value: loader.modelData.type
++                            when: loader.isInside && loader.status == Loader.Ready
++                        }
+                         sourceComponent: markerComponent
+                     }
+                 }
+@@ -1066,6 +1333,7 @@
+                 drag.smoothed: false
+                 property bool shiftTrim: false
+                 property bool controlTrim: false
++                property bool crossfadeTrim: false
+                 property bool sizeChanged: false
+                 property int lastDuration
+                 cursorShape: (enabled && (containsMouse || pressed) ? Qt.SizeHorCursor : Qt.OpenHandCursor)
+@@ -1080,11 +1348,21 @@
+                     if (!shiftTrim && (clipRoot.grouped || clipRoot.controller.hasMultipleSelection())) {
+                         clipRoot.initGroupTrim(clipRoot.clipId)
+                     }
++                    // Catavan (overlapCrossfade): this edge may go on over the clip in the way as a crossfade
++                    crossfadeTrim = K.Core.activeTool === K.ToolType.SelectTool && !controlTrim && !clipRoot.timeline.autoRippleActive()
++                                    && clipRoot.controller.canCrossfadeDrag(clipRoot.clipId)
++                    clipRoot.controller.crossfadeTrimBegin(crossfadeTrim ? clipRoot.clipId : -1, false, shiftTrim)
+                     if (K.Core.activeTool === K.ToolType.RippleTool) { //TODO
+                         clipRoot.timeline.requestStartTrimmingMode(clipRoot.clipId, false, false);
+                     }
++                    clipRoot.timeline.showTrimEdgeFrame(clipRoot.clipId, false)
++                }
++                onCanceled: {
++                    clipRoot.timeline.hideTrimEdgeFrame()
++                    root.crossfadePreviews = []
+                 }
+                 onReleased: {
++                    clipRoot.timeline.hideTrimEdgeFrame()
+                     trimIn.opacity = 0
+                     x = -itemBorder.border.width
+                     if (sizeChanged) {
+@@ -1108,7 +1386,8 @@
+                     }
+                 }
+                 onDoubleClicked: {
+-                    if (clipRoot.mixDuration == 0) {
++                    // Catavan (removeMixClips): no mix on double click, overlapping clips makes the crossfades
++                    if (clipRoot.mixDuration == 0 && !K.KdenliveSettings.removeMixClips) {
+                         clipRoot.timeline.mixClip(clipRoot.clipId, -1)
+                     }
+                 }
+@@ -1118,7 +1397,8 @@
+                         var currentClipPos = clipRoot.modelStart
+                         var delta = currentFrame - currentClipPos
+                         if (delta !== 0) {
+-                            if (delta > 0 && (clipRoot.mixDuration > 0 && clipRoot.mixDuration - clipRoot.mixCut - delta < (clipRoot.mixCut == 0 ? 1 : 0))) {
++                            // Catavan (overlapCrossfade): the crossfade is the overlap, the edge may leave it
++                            if (delta > 0 && !crossfadeTrim && (clipRoot.mixDuration > 0 && clipRoot.mixDuration - clipRoot.mixCut - delta < (clipRoot.mixCut == 0 ? 1 : 0))) {
+                                 if (clipRoot.mixCut == 0 && clipRoot.mixDuration > 1) {
+                                     delta = clipRoot.mixDuration - clipRoot.mixCut - 1
+                                 } else if (clipRoot.mixCut > 0 && clipRoot.mixDuration > clipRoot.mixCut) {
+@@ -1128,7 +1408,9 @@
+                                 }
+                             }
+                             var newDuration = 0;
+-                            if (K.Core.activeTool === K.ToolType.RippleTool) {
++                            // Catavan: with Auto Ripple the clip start stays, as with the ripple tool
++                            if (K.Core.activeTool === K.ToolType.RippleTool
++                                    || (clipRoot.timeline.autoRippleActive() && K.KdenliveSettings.rippleTrimLive && !controlTrim)) {
+                                 newDuration = clipRoot.originalDuration - delta
+                             } else {
+                                 if (clipRoot.maxDuration > 0 && delta < -clipRoot.inPoint && !(mouse.modifiers & Qt.ControlModifier)) {
+@@ -1140,6 +1422,7 @@
+                                 sizeChanged = true
+                                 clipRoot.trimmingIn(clipRoot, newDuration, shiftTrim, controlTrim)
+                                 lastDuration = newDuration
++                                clipRoot.timeline.showTrimEdgeFrame(clipRoot.clipId, false)
+                             }
+                         }
+                     }
+@@ -1207,11 +1490,20 @@
+                     if (!shiftTrim && (clipRoot.grouped || clipRoot.controller.hasMultipleSelection())) {
+                         clipRoot.initGroupTrim(clipRoot.clipId)
+                     }
++                    // Catavan (overlapCrossfade): this edge may go on over the clip in the way as a crossfade
++                    clipRoot.controller.crossfadeTrimBegin(K.Core.activeTool === K.ToolType.SelectTool && !controlTrim
++                                                           && !clipRoot.timeline.autoRippleActive() ? clipRoot.clipId : -1, true, shiftTrim)
+                     if (K.Core.activeTool === K.ToolType.RippleTool) {
+                         clipRoot.timeline.requestStartTrimmingMode(clipRoot.clipId, false, true);
+                     }
++                    clipRoot.timeline.showTrimEdgeFrame(clipRoot.clipId, true)
++                }
++                onCanceled: {
++                    clipRoot.timeline.hideTrimEdgeFrame()
++                    root.crossfadePreviews = []
+                 }
+                 onReleased: {
++                    clipRoot.timeline.hideTrimEdgeFrame()
+                     trimOut.opacity = 0
+                     anchors.right = parent.right
+                     if (sizeChanged) {
+@@ -1234,7 +1526,10 @@
+                     }
+                 }
+                 onDoubleClicked: {
+-                    clipRoot.timeline.mixClip(clipRoot.clipId, 1)
++                    // Catavan (removeMixClips): no mix on double click, overlapping clips makes the crossfades
++                    if (!K.KdenliveSettings.removeMixClips) {
++                        clipRoot.timeline.mixClip(clipRoot.clipId, 1)
++                    }
+                 }
+                 onPositionChanged: mouse => {
+                     if (mouse.buttons === Qt.LeftButton) {
+@@ -1246,6 +1541,7 @@
+                             sizeChanged = true
+                             clipRoot.trimmingOut(clipRoot, newDuration, shiftTrim, controlTrim)
+                             lastDuration = newDuration
++                            clipRoot.timeline.showTrimEdgeFrame(clipRoot.clipId, true, clipRoot.lastValidDuration)
+                         }
+                     }
+                 }
+@@ -1595,7 +1891,8 @@
+         states: [
+             State {
+                 name: 'locked'
+-                when: clipRoot.isLocked === true
++                // Catavan: the pause pre-edit locks every track, but the clips keep their look
++                when: clipRoot.isLocked === true && !clipRoot.timeline.pauseMode
+                 PropertyChanges {
+                     clipRoot.color: clipRoot.timeline.lockedColor
+                     clipRoot.opacity: 0.8
+@@ -1606,7 +1903,7 @@
+                 name: 'normal'
+                 when: clipRoot.selected === false
+                 PropertyChanges {
+-                    clipRoot.color: Qt.darker(getColor(), 1.5)
++                    clipRoot.color: hoverColor(Qt.darker(getColor(), 1.5))
+                     clipRoot.z: 0
+                 }
+             },
+@@ -1614,7 +1911,7 @@
+                 name: 'selectedClip'
+                 when: clipRoot.selected === true
+                 PropertyChanges {
+-                    clipRoot.color: getColor()
++                    clipRoot.color: hoverColor(getColor())
+                     clipRoot.z: 3
+                 }
+             }
+--- a/kdenlive-26.08.2/src/timeline2/view/qml/Track.qml
++++ b/kdenlive-26.08.2/src/timeline2/view/qml/Track.qml
+@@ -24,6 +24,8 @@
+     required property int trackInternalId
+     required property int trackThumbsFormat
+     required property var effectZones
++    // Catavan (volumeCurves): animation of the volume curve of the track, empty without a curve
++    required property string volumeCurve
+     required property bool isPanning
+ 
+     signal blockAutoScroll(bool enabled)
+@@ -32,6 +34,8 @@
+     property alias rootIndex : trackModel.rootIndex
+ 
+     property int itemType: 0
++    // Catavan (overlapCrossfade): the edge drag ends with requestCrossfadeTrim
++    property bool crossfadeTrimPending: false
+ 
+     opacity: isDisabled ? 0.4 : 1
+ 
+@@ -46,6 +50,46 @@
+     }
+ 
+     function clipTrimming(clip, newDuration, shiftTrim, controlTrim, right) {
++        if (!controlTrim && trackRoot.timeline.autoRippleActive() && !K.KdenliveSettings.rippleTrimLive && right && newDuration > clip.originalDuration) {
++            // Catavan (Auto Ripple, not live), growing the right edge: the normal trim while it fits (the group follows,
++            // the monitor shows the edge); past a clip in the way only this clip is drawn longer, snapped. The rest of the
++            // timeline moves on release. Shrinking and the left edge use the normal trim below.
++            let liveDuration = trackRoot.controller.requestItemResize(clip.clipId, newDuration, right, false, trackRoot.snapping, shiftTrim)
++            // a clip in the way stops the normal trim at its start
++            if (liveDuration > 0 && newDuration - liveDuration <= Math.max(0, trackRoot.snapping)) {
++                clip.width = clip.clipDuration * trackRoot.timeline.scaleFactor
++                clip.lastValidDuration = liveDuration
++                let liveDelta = liveDuration - clip.originalDuration
++                trackRoot.timeline.showToolTip('%1%2, %3:%4'.arg((liveDelta >= 0) ? '+' : '-').arg(Math.abs(liveDelta))
++                    .arg(KI18n.i18n("Duration")).arg(trackRoot.timeline.simplifiedTC(liveDuration)))
++                return
++            }
++            let maxDuration = clip.maxDuration > 0 ? clip.maxDuration - clip.inPoint : -1
++            let visualDuration = Math.max(1, maxDuration > 0 ? Math.min(newDuration, maxDuration) : newDuration)
++            if (trackRoot.snapping > 0) {
++                let snappedEnd = trackRoot.timeline.suggestSnapPoint(clip.modelStart + visualDuration, trackRoot.snapping)
++                if (snappedEnd > clip.modelStart && (maxDuration <= 0 || snappedEnd - clip.modelStart <= maxDuration)) {
++                    visualDuration = snappedEnd - clip.modelStart
++                }
++            }
++            clip.width = visualDuration * trackRoot.timeline.scaleFactor
++            clip.lastValidDuration = visualDuration
++            let visualDelta = visualDuration - clip.originalDuration
++            trackRoot.timeline.showToolTip('%1%2, %3:%4'.arg((visualDelta >= 0) ? '+' : '-').arg(Math.abs(visualDelta))
++                .arg(KI18n.i18n("Duration")).arg(trackRoot.timeline.simplifiedTC(visualDuration)))
++            return
++        }
++        if (!controlTrim && trackRoot.timeline.autoRippleActive() && K.KdenliveSettings.rippleTrimLive) {
++            // Catavan (Auto Ripple, live): what follows the clip on all tracks moves with the trimmed edge
++            let rippleDuration = trackRoot.timeline.rippleTrimPreview(clip.clipId, newDuration, right)
++            if (rippleDuration > 0) {
++                clip.lastValidDuration = rippleDuration
++                let rippleDelta = rippleDuration - clip.originalDuration
++                trackRoot.timeline.showToolTip('%1%2, %3:%4'.arg((rippleDelta >= 0) ? '+' : '-').arg(Math.abs(rippleDelta))
++                    .arg(KI18n.i18n("Duration")).arg(trackRoot.timeline.simplifiedTC(rippleDuration)))
++            }
++            return
++        }
+         if (K.Core.activeTool === K.ToolType.SelectTool && controlTrim) {
+             if (!speedController.visible) {
+                 // Store original speed
+@@ -81,6 +125,18 @@
+         } else {
+             new_duration = trackRoot.controller.requestItemResize(clip.clipId, newDuration, right, false, trackRoot.snapping, shiftTrim)
+         }
++        // Catavan (overlapCrossfade): past a clip in the way, the edge goes on over it as a crossfade (drawn over the
++        // tracks, applied on release)
++        let crossfadeTrim = K.Core.activeTool === K.ToolType.SelectTool ? trackRoot.controller.crossfadeTrimPreview(newDuration, trackRoot.snapping) : undefined
++        root.crossfadePreviews = crossfadeTrim !== undefined ? crossfadeTrim.overlaps : []
++        trackRoot.crossfadeTrimPending = crossfadeTrim !== undefined && crossfadeTrim.pending
++        if (trackRoot.crossfadeTrimPending) {
++            new_duration = crossfadeTrim.duration
++            if (right && new_duration < clip.clipDuration) {
++                // The preview keeps the crossfade the edge leaves: draw the clip where the edge is
++                clip.width = new_duration * trackRoot.timeline.scaleFactor
++            }
++        }
+         if (new_duration > 0) {
+             clip.lastValidDuration = new_duration
+             if (!right) {
+@@ -108,9 +164,46 @@
+         }
+     }
+ 
++    // Catavan: put back the clip (and its group) as it was when the edge drag started
++    function restoreTrimPreview(clip, right) {
++        if (root.groupTrimData !== undefined) {
++            trackRoot.timeline.restoreItemsData(root.groupTrimData, right)
++        } else if (clip.clipDuration !== clip.originalDuration) {
++            trackRoot.controller.requestItemResize(clip.clipId, clip.originalDuration, right, false, 0, true)
++        }
++    }
++
+     function trimedClip(clip, shiftTrim, controlTrim, right) {
+         //bubbleHelp.hide()
+         trackRoot.timeline.showToolTip();
++        if (!controlTrim && trackRoot.timeline.autoRippleActive()) {
++            if (K.KdenliveSettings.rippleTrimLive) {
++                // Catavan (Auto Ripple, live): apply the previewed trim with undo
++                trackRoot.timeline.rippleTrimEnd(clip.clipId, right)
++            } else {
++                // Catavan (Auto Ripple, not live): the drag was previewed with the normal trim, put everything back,
++                // then apply the trim with the group rules and the ripple of the rest of the timeline (with undo)
++                let finalDuration = clip.lastValidDuration
++                trackRoot.restoreTrimPreview(clip, right)
++                trackRoot.timeline.rippleTrimApply(clip.clipId, finalDuration, right)
++                clip.width = clip.clipDuration * trackRoot.timeline.scaleFactor
++                clip.x = clip.modelStart * trackRoot.timeline.scaleFactor
++            }
++            root.groupTrimData = undefined
++            return
++        }
++        root.crossfadePreviews = []
++        if (trackRoot.crossfadeTrimPending && !controlTrim && K.Core.activeTool === K.ToolType.SelectTool) {
++            // Catavan (overlapCrossfade): put back the preview, then the trim with its crossfades (one undo step)
++            trackRoot.crossfadeTrimPending = false
++            trackRoot.restoreTrimPreview(clip, right)
++            trackRoot.controller.requestCrossfadeTrim()
++            clip.width = clip.clipDuration * trackRoot.timeline.scaleFactor
++            root.groupTrimData = undefined
++            return
++        }
++        trackRoot.crossfadeTrimPending = false
++        trackRoot.controller.crossfadeTrimBegin(-1, right, false)
+         if (shiftTrim || (root.groupTrimData == undefined/*TODO > */ || K.Core.activeTool === K.ToolType.RippleTool /* < TODO*/) || controlTrim) {
+             // We only resize one element
+             if (K.Core.activeTool === K.ToolType.RippleTool) {
+@@ -180,7 +273,6 @@
+ 
+                     clipId: itemOnTrack.model.item
+                     speed: itemOnTrack.model.speed
+-                    timeScale: trackRoot.timeline.scaleFactor
+                     fakeTid: itemOnTrack.model.fakeTrackId
+                     tagColor: itemOnTrack.model.tag
+                     fakePosition: itemOnTrack.model.fakePosition
+@@ -364,4 +456,455 @@
+             anchors.top: parent.top
+         }
+     }
++    // Catavan: suggestions of the AI agent on this track (CatavanSuggestions), drawn like the pause marks: over the
++    // clips, the whole track height. A click selects a suggestion (Delete or its × dismisses it), except over a clip,
++    // which gets the click; a cut the agent suggested (kind "cut", over the clips of its media) opens the retake review.
++    Repeater {
++        model: trackRoot.timeline.aiZones.filter(z => z.track === trackRoot.trackInternalId)
++        Rectangle {
++            id: aiZone
++            required property var modelData
++            property color zoneColor: modelData.color
++            property bool isCut: modelData.kind === 'cut'
++            property bool selected: !isCut && trackRoot.timeline.aiSelection === modelData.id
++            x: modelData.start * trackRoot.timeline.scaleFactor
++            width: Math.max(4, (modelData.end - modelData.start) * trackRoot.timeline.scaleFactor)
++            height: trackRoot.height
++            color: Qt.rgba(zoneColor.r, zoneColor.g, zoneColor.b, selected ? 0.65 : aiHover.containsMouse ? 0.5 : isCut ? 0.4 : 0.3)
++            border.color: selected ? 'white' : zoneColor
++            border.width: selected ? 3 : 1
++            radius: 2
++            clip: true
++            z: selected ? 1 : 0
++            Rectangle {
++                id: aiLabel
++                x: aiZone.border.width + 1
++                y: aiZone.border.width + 1
++                width: Math.min(aiText.implicitWidth + 6, aiZone.width - 2 * x)
++                height: aiText.implicitHeight + 2
++                visible: width > 12 && aiZone.height > height + 2
++                color: aiZone.selected ? aiZone.zoneColor : Qt.rgba(0, 0, 0, 0.55)
++                radius: 2
++                Text {
++                    id: aiText
++                    x: 3
++                    width: parent.width - 6
++                    anchors.verticalCenter: parent.verticalCenter
++                    text: aiZone.modelData.label + ': ' + aiZone.modelData.text
++                    font: K.UiUtils.smallestReadableFont
++                    color: aiZone.selected ? 'black' : aiZone.zoneColor
++                    elide: Text.ElideRight
++                }
++            }
++            MouseArea {
++                id: aiHover
++                anchors.fill: parent
++                hoverEnabled: true
++                acceptedButtons: Qt.LeftButton
++                cursorShape: Qt.PointingHandCursor
++                onContainsMouseChanged: {
++                    if (containsMouse) {
++                        trackRoot.timeline.showToolTip(aiZone.modelData.tip)
++                    } else {
++                        trackRoot.timeline.showToolTip()
++                    }
++                }
++                onPressed: (mouse) => {
++                    if (aiZone.isCut) {
++                        return
++                    }
++                    var frame = Math.floor((aiZone.x + mouse.x) / trackRoot.timeline.scaleFactor)
++                    if (trackRoot.timeline.hasClipAt(trackRoot.trackInternalId, frame)) {
++                        // a clip under the zone: the click is for it
++                        mouse.accepted = false
++                        return
++                    }
++                    trackRoot.timeline.selectAiSuggestion(aiZone.modelData.id)
++                }
++                onClicked: {
++                    if (aiZone.isCut) {
++                        trackRoot.timeline.reviewAiCuts()
++                    }
++                }
++            }
++            Rectangle {
++                anchors.right: parent.right
++                anchors.top: parent.top
++                anchors.margins: aiZone.border.width + 1
++                width: aiClose.implicitHeight + 2
++                height: width
++                radius: width / 2
++                visible: !aiZone.isCut && (aiZone.selected || aiHover.containsMouse || aiCloseArea.containsMouse) && aiZone.width > 2 * width
++                color: aiCloseArea.containsMouse ? aiZone.zoneColor : Qt.rgba(0, 0, 0, 0.6)
++                Text {
++                    id: aiClose
++                    anchors.centerIn: parent
++                    text: '×'
++                    font: K.UiUtils.smallestReadableFont
++                    color: aiCloseArea.containsMouse ? 'black' : 'white'
++                }
++                MouseArea {
++                    id: aiCloseArea
++                    anchors.fill: parent
++                    hoverEnabled: true
++                    cursorShape: Qt.PointingHandCursor
++                    onClicked: trackRoot.timeline.dismissAiSuggestion(aiZone.modelData.id)
++                }
++            }
++        }
++    }
++
++    // Catavan (volumeCurves): the volume curve of an audio track, drawn over the clips (V shows or hides it). On the
++    // line (4 px) a small hover area follows the mouse on the line: as the points, it takes the hover from the clip
++    // below (the clip's drag proxy would otherwise get the clicks). There: double click adds a point, right click opens
++    // the menu, a drag moves the whole line when the curve has no point or one point (as Vegas). The points are dragged
++    // (Shift keeps the frame, Ctrl keeps the gain); the gain is shown next to the cursor. Away from the line the clicks
++    // go to the clips.
++    Item {
++        id: volumeCurveLayer
++        property bool shown: trackRoot.isAudio && K.KdenliveSettings.volumeCurves && K.KdenliveSettings.showVolumeCurves
++        property var points: []
++        // a point or the line is being dragged: the points are not rebuilt (the delegate holding the mouse would be destroyed)
++        property bool dragging: false
++        property bool hoverLine: false
++        // a clip is dragged and the curve shows where its points go (TimelineController::previewVolumeCurves): the canvas
++        // draws the points (rebuilding the point items at each mouse move would be slow with hundreds of points)
++        property bool previewing: false
++        // where the hover area sits: mouse x and the line y there
++        property real hoverX: 0
++        property real hoverY: 0
++        // only right on the line (the 0 dB line runs through the middle of the clips, where they are grabbed)
++        readonly property real tolerance: 4
++        readonly property real margin: 4
++        readonly property real usableHeight: Math.max(1, height - 2 * margin)
++        readonly property color lineColor: '#378a00'
++        readonly property color lineShadow: Qt.rgba(0, 0, 0, 0.9)
++        anchors.fill: parent
++        visible: shown
++        z: 200
++
++        function yOf(h) {
++            return margin + (1 - h) * usableHeight
++        }
++        function heightOf(y) {
++            return Math.max(0, Math.min(1, 1 - (y - margin) / usableHeight))
++        }
++        function frameOf(x) {
++            return Math.max(0, Math.round(x / trackRoot.timeline.scaleFactor))
++        }
++        function lineY(x) {
++            return yOf(trackRoot.timeline.volumeCurveHeightAt(trackRoot.trackInternalId, frameOf(x)))
++        }
++        function refresh() {
++            if (!shown) {
++                return
++            }
++            if (!dragging && !previewing) {
++                points = trackRoot.timeline.volumeCurvePoints(trackRoot.trackInternalId)
++            }
++            curveCanvas.requestPaint()
++        }
++        // the gain next to the cursor while dragging (or hovering a point)
++        function showLabel(x, y, h) {
++            valueLabel.text = trackRoot.timeline.volumeCurveText(trackRoot.timeline.volumeCurveDb(h))
++            valueLabel.x = x + 16
++            valueLabel.y = Math.max(0, Math.min(height - valueLabel.height, y - valueLabel.height - 4))
++            valueLabel.visible = true
++        }
++        function hideLabel() {
++            valueLabel.visible = false
++        }
++        Component.onCompleted: refresh()
++        onShownChanged: refresh()
++        onHeightChanged: curveCanvas.requestPaint()
++        onHoverLineChanged: curveCanvas.requestPaint()
++        Connections {
++            target: trackRoot
++            function onVolumeCurveChanged() { volumeCurveLayer.refresh() }
++        }
++        Connections {
++            target: trackRoot.timeline
++            function onScaleFactorChanged() { curveCanvas.requestPaint() }
++            function onVolumeCurvePreviewChanged(tid, active) {
++                if (tid === trackRoot.trackInternalId) {
++                    volumeCurveLayer.previewing = active
++                    volumeCurveLayer.refresh()
++                }
++            }
++        }
++
++        Canvas {
++            id: curveCanvas
++            // only the visible part of the track is drawn
++            x: Math.max(0, scrollView.contentX)
++            width: scrollView.width
++            height: parent.height
++            onXChanged: requestPaint()
++            onWidthChanged: requestPaint()
++            onPaint: {
++                var ctx = getContext('2d')
++                ctx.reset()
++                if (!volumeCurveLayer.shown) {
++                    return
++                }
++                var scale = trackRoot.timeline.scaleFactor
++                var step = 2
++                var count = Math.ceil(width / step) + 1
++                var samples = trackRoot.timeline.volumeCurveSamples(trackRoot.trackInternalId, x / scale, (x + (count - 1) * step) / scale, count)
++                var path = function() {
++                    ctx.beginPath()
++                    for (var j = 0; j < samples.length; j++) {
++                        var py = volumeCurveLayer.yOf(samples[j])
++                        if (j === 0) {
++                            ctx.moveTo(0, py)
++                        } else {
++                            ctx.lineTo(j * step, py)
++                        }
++                    }
++                }
++                var lineWidth = volumeCurveLayer.hoverLine ? 4 : 3
++                // a black edge keeps the line apart from the blue border of the grouped clips
++                ctx.lineJoin = 'round'
++                ctx.strokeStyle = volumeCurveLayer.lineShadow
++                ctx.lineWidth = lineWidth + 2
++                path()
++                ctx.stroke()
++                ctx.strokeStyle = volumeCurveLayer.lineColor
++                ctx.lineWidth = lineWidth
++                path()
++                ctx.stroke()
++                if (volumeCurveLayer.previewing) {
++                    // the points, as the point items (hidden meanwhile) draw them
++                    var shown = trackRoot.timeline.volumeCurvePoints(trackRoot.trackInternalId)
++                    ctx.lineWidth = 1
++                    for (var k = 0; k < shown.length; k++) {
++                        var px = shown[k].frame * scale - x
++                        if (px < -6 || px > width + 6) {
++                            continue
++                        }
++                        var pyk = volumeCurveLayer.yOf(shown[k].height)
++                        ctx.fillStyle = volumeCurveLayer.lineColor
++                        ctx.fillRect(px - 5.5, pyk - 5.5, 11, 11)
++                        ctx.strokeStyle = 'black'
++                        ctx.strokeRect(px - 5, pyk - 5, 10, 10)
++                    }
++                }
++            }
++        }
++
++        HoverHandler {
++            id: curveHover
++            enabled: volumeCurveLayer.shown
++            onPointChanged: {
++                if (lineGrab.pressed && lineGrab.lineDrag) {
++                    return
++                }
++                if (!hovered) {
++                    volumeCurveLayer.hoverLine = false
++                    return
++                }
++                var px = point.position.x
++                var ly = volumeCurveLayer.lineY(px)
++                var near = Math.abs(ly - point.position.y) <= volumeCurveLayer.tolerance
++                if (near) {
++                    volumeCurveLayer.hoverX = px
++                    volumeCurveLayer.hoverY = ly
++                } else if (volumeCurveLayer.hoverLine && !lineGrab.pressed
++                           && trackRoot.timeline.hasClipAt(trackRoot.trackInternalId, volumeCurveLayer.frameOf(px))) {
++                    // off the line again: the clip under the mouse gets the drag proxy back at once
++                    volumeCurveLayer.hoverLine = false
++                    root.regainFocus(volumeCurveLayer.mapToItem(root, px, point.position.y))
++                }
++                volumeCurveLayer.hoverLine = near
++            }
++            onHoveredChanged: if (!hovered && !lineGrab.lineDrag) volumeCurveLayer.hoverLine = false
++        }
++
++        MouseArea {
++            id: lineGrab
++            // a small area on the line under the mouse, see the comment above
++            visible: volumeCurveLayer.shown && (volumeCurveLayer.hoverLine || lineDrag)
++            x: volumeCurveLayer.hoverX - width / 2
++            y: volumeCurveLayer.hoverY - volumeCurveLayer.tolerance
++            width: 30
++            height: 2 * volumeCurveLayer.tolerance
++            hoverEnabled: true
++            acceptedButtons: Qt.LeftButton | Qt.RightButton
++            cursorShape: volumeCurveLayer.points.length <= 1 ? Qt.SizeVerCursor : Qt.PointingHandCursor
++            property bool lineDrag: false
++            property bool moved: false
++            onPressed: (mouse) => {
++                if (mouse.button === Qt.RightButton) {
++                    // the menu opens on the click: opened on the press, it took the release and this area stayed
++                    // pressed for good (it no longer followed the line)
++                    return
++                }
++                moved = false
++                lineDrag = volumeCurveLayer.points.length <= 1
++                if (lineDrag) {
++                    volumeCurveLayer.dragging = true
++                    trackRoot.timeline.beginVolumeCurveDrag(trackRoot.trackInternalId)
++                }
++            }
++            onPositionChanged: (mouse) => {
++                if (!pressed || !lineDrag) {
++                    return
++                }
++                var p = mapToItem(volumeCurveLayer, mouse.x, mouse.y)
++                var h = volumeCurveLayer.heightOf(p.y)
++                if (trackRoot.timeline.dragVolumeCurveLevel(trackRoot.trackInternalId, h)) {
++                    moved = true
++                    volumeCurveLayer.hoverY = volumeCurveLayer.yOf(h)
++                    volumeCurveLayer.showLabel(p.x, p.y, h)
++                }
++            }
++            onReleased: {
++                if (lineDrag) {
++                    lineDrag = false
++                    volumeCurveLayer.dragging = false
++                    trackRoot.timeline.endVolumeCurveDrag(trackRoot.trackInternalId)
++                    volumeCurveLayer.refresh()
++                }
++                volumeCurveLayer.hideLabel()
++            }
++            onCanceled: {
++                if (lineDrag) {
++                    lineDrag = false
++                    volumeCurveLayer.dragging = false
++                    trackRoot.timeline.endVolumeCurveDrag(trackRoot.trackInternalId)
++                    volumeCurveLayer.refresh()
++                }
++                volumeCurveLayer.hideLabel()
++            }
++            onClicked: (mouse) => {
++                if (mouse.button === Qt.RightButton) {
++                    var p = mapToItem(volumeCurveLayer, mouse.x, mouse.y)
++                    var frame = volumeCurveLayer.frameOf(p.x)
++                    Qt.callLater(() => trackRoot.timeline.showVolumeCurveMenu(trackRoot.trackInternalId, -1, frame))
++                }
++            }
++            onDoubleClicked: (mouse) => {
++                if (mouse.button === Qt.LeftButton) {
++                    var p = mapToItem(volumeCurveLayer, mouse.x, mouse.y)
++                    trackRoot.timeline.addVolumeCurvePoint(trackRoot.trackInternalId, volumeCurveLayer.frameOf(p.x))
++                }
++            }
++        }
++
++        Repeater {
++            model: volumeCurveLayer.points
++            Rectangle {
++                id: curvePoint
++                required property var modelData
++                required property int index
++                property int frame: modelData.frame
++                property real level: modelData.height
++                width: 11
++                height: 11
++                radius: 2
++                visible: !volumeCurveLayer.previewing
++                x: frame * trackRoot.timeline.scaleFactor - width / 2
++                y: volumeCurveLayer.yOf(level) - height / 2
++                color: curvePointArea.containsMouse || curvePointArea.pressed ? 'white' : volumeCurveLayer.lineColor
++                border.color: curvePointArea.containsMouse || curvePointArea.pressed ? volumeCurveLayer.lineColor : 'black'
++                border.width: 1
++                MouseArea {
++                    id: curvePointArea
++                    anchors.fill: parent
++                    anchors.margins: -4
++                    hoverEnabled: true
++                    acceptedButtons: Qt.LeftButton | Qt.RightButton
++                    cursorShape: Qt.SizeAllCursor
++                    property int startFrame: 0
++                    property real startLevel: 0
++                    property bool moved: false
++                    function showValue(frame, level, x, y) {
++                        trackRoot.timeline.showToolTip('%1  %2'.arg(trackRoot.timeline.simplifiedTC(frame))
++                            .arg(trackRoot.timeline.volumeCurveText(trackRoot.timeline.volumeCurveDb(level))))
++                        volumeCurveLayer.showLabel(x, y, level)
++                    }
++                    onContainsMouseChanged: {
++                        if (containsMouse) {
++                            showValue(curvePoint.frame, curvePoint.level, curvePoint.x + curvePoint.width / 2, curvePoint.y + curvePoint.height / 2)
++                        } else if (!pressed) {
++                            trackRoot.timeline.showToolTip()
++                            volumeCurveLayer.hideLabel()
++                        }
++                    }
++                    onPressed: (mouse) => {
++                        if (mouse.button === Qt.RightButton) {
++                            // the menu opens on the click (see lineGrab)
++                            return
++                        }
++                        startFrame = curvePoint.frame
++                        startLevel = curvePoint.level
++                        moved = false
++                        volumeCurveLayer.dragging = true
++                        trackRoot.timeline.beginVolumeCurveDrag(trackRoot.trackInternalId)
++                    }
++                    onPositionChanged: (mouse) => {
++                        if (!pressed || !volumeCurveLayer.dragging) {
++                            return
++                        }
++                        var p = mapToItem(volumeCurveLayer, mouse.x, mouse.y)
++                        var frame = (mouse.modifiers & Qt.ShiftModifier) ? startFrame : volumeCurveLayer.frameOf(p.x)
++                        var level = (mouse.modifiers & Qt.ControlModifier) ? startLevel : volumeCurveLayer.heightOf(p.y)
++                        var used = trackRoot.timeline.dragVolumeCurvePoint(trackRoot.trackInternalId, curvePoint.index, frame, level)
++                        curvePoint.frame = used
++                        curvePoint.level = level
++                        moved = true
++                        showValue(used, level, p.x, p.y)
++                    }
++                    onClicked: (mouse) => {
++                        if (mouse.button === Qt.RightButton) {
++                            var index = curvePoint.index
++                            var frame = curvePoint.frame
++                            Qt.callLater(() => trackRoot.timeline.showVolumeCurveMenu(trackRoot.trackInternalId, index, frame))
++                        }
++                    }
++                    onReleased: (mouse) => {
++                        if (!volumeCurveLayer.dragging) {
++                            return
++                        }
++                        volumeCurveLayer.dragging = false
++                        if (moved) {
++                            trackRoot.timeline.endVolumeCurveDrag(trackRoot.trackInternalId)
++                        }
++                        volumeCurveLayer.refresh()
++                        if (!containsMouse) {
++                            trackRoot.timeline.showToolTip()
++                            volumeCurveLayer.hideLabel()
++                        }
++                    }
++                    onCanceled: {
++                        if (volumeCurveLayer.dragging) {
++                            volumeCurveLayer.dragging = false
++                            trackRoot.timeline.endVolumeCurveDrag(trackRoot.trackInternalId)
++                            volumeCurveLayer.refresh()
++                        }
++                        volumeCurveLayer.hideLabel()
++                    }
++                }
++            }
++        }
++
++        Rectangle {
++            // the gain next to the cursor
++            id: valueLabel
++            property alias text: valueText.text
++            visible: false
++            z: 10
++            width: valueText.implicitWidth + 8
++            height: valueText.implicitHeight + 4
++            radius: 3
++            color: Qt.rgba(0, 0, 0, 0.8)
++            border.color: volumeCurveLayer.lineColor
++            Text {
++                id: valueText
++                anchors.centerIn: parent
++                font: K.UiUtils.smallestReadableFont
++                color: 'white'
++            }
++        }
++    }
+ }
+--- a/kdenlive-26.08.2/src/timeline2/view/qml/ClipThumbs.qml
++++ b/kdenlive-26.08.2/src/timeline2/view/qml/ClipThumbs.qml
+@@ -24,6 +24,8 @@
+     opacity: clipState === K.PlaylistState.Disabled ? 0.2 : 1
+     property bool fixedThumbs: parentClip.itemType === K.ClipType.Image || parentClip.itemType === K.ClipType.Text || parentClip.itemType === K.ClipType.TextTemplate
+     property int thumbWidth: container.height * K.Core.getCurrentDar()
++    // Catavan: thumbnails only on clips wide enough to show one whole (option thumbsOnWideClipsOnly)
++    property bool wideOnly: K.KdenliveSettings.thumbsOnWideClipsOnly
+     property bool enableCache: parentClip.itemType === K.ClipType.Video || parentClip.itemType === K.ClipType.AV
+ 
+     Repeater {
+@@ -33,10 +35,14 @@
+         model: switch (parentTrack.trackThumbsFormat) {
+                    case 0:
+                        // in/out
+-                       if (parent.width > thumbRow.thumbWidth) {
++                       if (parent.width > (thumbRow.wideOnly ? 2 : 1) * thumbRow.thumbWidth) {
+                            2 // 2: will display start / end thumbs
+-                       } else {
++                       } else if (!thumbRow.wideOnly || parent.width >= thumbRow.thumbWidth) {
+                            1 // 1: if the width of the container is to small, only show first thumbnail
++                       } else {
++                           // Catavan: no thumbnail on a piece narrower than one (a cut recording has hundreds of
++                           // small pieces: a cropped thumbnail tells nothing and costs a load and a draw each)
++                           0
+                        }
+                        break;
+                    case 1:
+@@ -45,8 +51,8 @@
+                        Math.ceil(parent.width / thumbRow.thumbWidth)
+                        break;
+                    case 2:
+-                       // In frame only
+-                       1 // 1: only show first thumbnail
++                       // In frame only (Catavan: not on a piece narrower than one thumbnail)
++                       !thumbRow.wideOnly || parent.width >= thumbRow.thumbWidth ? 1 : 0
+                        break;
+                    case 3:
+                    default:
+--- a/kdenlive-26.08.2/src/kdenlivesettings.kcfg
++++ b/kdenlive-26.08.2/src/kdenlivesettings.kcfg
+@@ -326,7 +326,8 @@
+ 
+     <entry name="parallelrender" type="Bool">
+       <label>Enable parallel processing for rendering.</label>
+-      <default>false</default>
++      <!-- Catavan: on by default (the render took about twice as long with one thread) -->
++      <default>true</default>
+     </entry>
+ 
+     <entry name="renderInterp" type="String">
+@@ -407,6 +408,11 @@
+       <default>true</default>
+     </entry>
+ 
++    <entry name="thumbsOnWideClipsOnly" type="Bool">
++      <label>Skip video thumbnails on timeline clips narrower than one thumbnail.</label>
++      <default>true</default>
++    </entry>
++
+     <entry name="audiothumbnails" type="Bool">
+       <label>Display audio thumbnails in timeline.</label>
+       <default>true</default>
+@@ -427,6 +433,264 @@
+       <default>true</default>
+     </entry>
+ 
++    <entry name="pitchMethodPerClip" type="Bool">
++      <label>Choose the pitch compensation algorithm (Rubberband or WSOLA) of each clip in the speed dialog.</label>
++      <default>true</default>
++    </entry>
++
++    <entry name="actionCursor" type="Bool">
++      <label>Clicking the timeline during playback places an action cursor, used by edit actions, without moving the playback.</label>
++      <default>true</default>
++    </entry>
++
++    <entry name="splitShortcut" type="Bool">
++      <label>S splits the clips at the action cursor, X selects the selection tool and the razor tool has no shortcut (needs restart).</label>
++      <default>true</default>
++    </entry>
++
++    <entry name="deleteMarkerMenu" type="Bool">
++      <label>Right clicking a timeline marker offers to edit or remove it; elsewhere in the ruler the menu only offers to add a marker.</label>
++      <default>true</default>
++    </entry>
++
++    <entry name="clickOnClipSeeks" type="Bool">
++      <label>Clicking a clip moves the playhead to the click position (the action cursor during playback).</label>
++      <default>true</default>
++    </entry>
++
++    <entry name="autoRippleTool" type="Bool">
++      <label>Replace the spacer tool by the Auto Ripple toggle (M) in the timeline toolbar (needs restart).</label>
++      <default>true</default>
++    </entry>
++
++    <entry name="autoRipple" type="Bool">
++      <label>Auto Ripple is on: inserting, deleting or moving a clip also moves what follows it on all tracks.</label>
++      <default>false</default>
++    </entry>
++
++    <entry name="autoRippleMarkers" type="Bool">
++      <label>Auto Ripple also moves the timeline markers.</label>
++      <default>true</default>
++    </entry>
++
++    <entry name="autoRippleSync" type="Bool">
++      <label>Auto Ripple keeps grouped clips in sync: when pulling back, the tracks holding clips of the same group move together, as far as the free space of all of them allows (otherwise each track moves alone).</label>
++      <default>true</default>
++    </entry>
++
++    <entry name="groupTrimPush" type="Bool">
++      <label>Trimming a grouped clip: grouped clips whose edge is reached are pushed along, and stop at the end of their material.</label>
++      <default>true</default>
++    </entry>
++
++    <entry name="wheelZoomsTimeline" type="Bool">
++      <label>Timeline mouse wheel: the plain wheel zooms and Ctrl+wheel scrolls.</label>
++      <default>true</default>
++    </entry>
++
++    <entry name="rippleTrimLive" type="Bool">
++      <label>Auto Ripple: the following clips move while dragging a clip edge (otherwise only when the mouse is released).</label>
++      <default>false</default>
++    </entry>
++
++    <entry name="freeTrackLayout" type="Bool">
++      <label>Video and audio tracks can be placed in any order; an audio/video clip dropped on a video track puts its audio on the free audio tracks right below it, creating the missing ones.</label>
++      <default>true</default>
++    </entry>
++
++    <entry name="dropPushesClips" type="Bool">
++      <label>Dropping a clip from the bin where there is no room pushes the following clips.</label>
++      <default>true</default>
++    </entry>
++
++    <entry name="scrollReleasesPlayhead" type="Bool">
++      <label>During playback, scrolling the timeline or placing the action cursor stops the view from following the playhead until the playback stops.</label>
++      <default>true</default>
++    </entry>
++
++    <entry name="ungroupSelectedOnly" type="Bool">
++      <label>Flat groups: grouping joins the existing groups in one group, and Ungroup takes only the clicked clips out of their group; the other clips stay grouped.</label>
++      <default>true</default>
++    </entry>
++
++    <entry name="removeMixClips" type="Bool">
++      <label>Mix Clips is hidden and a double click on a clip edge creates no mix (overlapping clips makes the crossfades); U ungroups (needs restart).</label>
++      <default>true</default>
++    </entry>
++
++    <entry name="vegasShortcuts" type="Bool">
++      <label>Vegas shortcuts: M adds a timeline marker, G groups, Ctrl+L toggles Auto Ripple, Shift+V / Shift+B insert / overwrite the clip zone (needs restart).</label>
++      <default>true</default>
++    </entry>
++
++    <entry name="volumeCurves" type="Bool">
++      <label>Catavan: volume curves of the audio tracks, drawn over the track (V shows or hides them).</label>
++      <default>true</default>
++    </entry>
++
++    <entry name="volumeCurvesFollowClips" type="Bool">
++      <label>Catavan: the volume curve points move with the clips under them (Lock Volume Points to Clips).</label>
++      <default>true</default>
++    </entry>
++
++    <entry name="showVolumeCurves" type="Bool">
++      <label>Catavan: the volume curves of the audio tracks are shown (toggled with V).</label>
++      <default>false</default>
++    </entry>
++
++    <entry name="hwDecodingAutoChecked" type="Bool">
++      <label>Catavan: hardware decoding was already turned on once because an NVIDIA encoder was found (turning it off afterwards is kept).</label>
++      <default>false</default>
++    </entry>
++
++    <entry name="dragSetsZone" type="Bool">
++      <label>Dragging in an empty part of the timeline sets the zone (in point where the drag starts, out point where it ends), as in Vegas.</label>
++      <default>true</default>
++    </entry>
++
++    <entry name="vegasSelection" type="Bool">
++      <label>Ctrl+click adds or removes a clip from the selection and Shift+click selects the clips between the last clicked one and the clicked one, as in Vegas.</label>
++      <default>true</default>
++    </entry>
++
++    <entry name="shareSpeedProducers" type="Bool">
++      <label>Clips with the same speed on a track share one decoder instead of one each.</label>
++      <default>true</default>
++    </entry>
++
++    <entry name="groupTracksIndependent" type="Bool">
++      <label>Moving a grouped clip to another track moves the clips of the same kind (video or audio) only; the others keep their tracks.</label>
++      <default>true</default>
++    </entry>
++
++    <entry name="transformMirror" type="Bool">
++      <label>In the Transform effect, a negative width or height mirrors the image in place.</label>
++      <default>true</default>
++    </entry>
++
++    <entry name="clipHighlight" type="Bool">
++      <label>A clip under the mouse is lighter; among the selected clips, the clicked one keeps the bright selection border and the others get a darker one.</label>
++      <default>true</default>
++    </entry>
++
++    <entry name="overlapCrossfade" type="Bool">
++      <label>Dragging a clip over the edge of another clip on the same track creates a crossfade in the overlap.</label>
++      <default>true</default>
++    </entry>
++
++    <entry name="crossfadeOverlapMark" type="Int">
++      <label>While dragging, an X marks the overlap of the clips: 0 never, 1 only on a new overlap, 2 always (also over a crossfade the clips already have).</label>
++      <default>2</default>
++    </entry>
++
++    <entry name="monitorSpeedSlider" type="Bool">
++      <label>Playback speed slider in the status bar, with audio at speeds up to 4x (needs restart).</label>
++      <default>true</default>
++    </entry>
++
++    <entry name="monitorPlaybackSpeed" type="Double">
++      <label>Speed used when playing the monitors.</label>
++      <default>1.0</default>
++    </entry>
++
++    <entry name="pauseTools" type="Bool">
++      <label>Pause detection: mark the pauses of the speech on the timeline clips and remove the marked parts (uses the word-level transcription).</label>
++      <default>true</default>
++    </entry>
++
++    <entry name="aiDataDir" type="Path">
++      <label>AI data folder: Python environment, models and caches of the transcription (empty: the application data folder).</label>
++      <default></default>
++    </entry>
++    <entry name="aiResourcesDir" type="Path">
++      <label>Resources folder (music, sound effects, images, videos) the AI agent searches for its suggestions.</label>
++      <default></default>
++    </entry>
++    <entry name="aiSuggestionsVisible" type="Bool">
++      <label>Show the AI agent suggestions on the timeline tracks.</label>
++      <default>true</default>
++    </entry>
++
++    <entry name="aiModel" type="String">
++      <label>Whisper model of the AI transcription (empty: large-v3-turbo on the GPU, medium on the CPU).</label>
++      <default></default>
++    </entry>
++
++    <entry name="aiDevice" type="String">
++      <label>Where the AI transcription runs: auto, cuda or cpu.</label>
++      <default>auto</default>
++    </entry>
++
++    <entry name="aiLanguage" type="String">
++      <label>Language code of the AI transcription (empty: detected).</label>
++      <default></default>
++    </entry>
++
++    <entry name="aiGlossaries" type="StringList">
++      <label>Glossary files of the AI transcription (one term per line, or "wrong -> right").</label>
++      <default></default>
++    </entry>
++
++    <entry name="pauseMinDuration" type="Double">
++      <label>Pauses shorter than this (seconds) are not marked.</label>
++      <default>0.3</default>
++    </entry>
++
++    <entry name="pauseMaxDuration" type="Double">
++      <label>Pauses longer than this (seconds) get the review color (they are removed too).</label>
++      <default>4.0</default>
++    </entry>
++
++    <entry name="pauseMarginAfter" type="Double">
++      <label>Time kept after the speech that ends before a marked pause (seconds), so the last word is not cut abruptly.</label>
++      <default>0.08</default>
++    </entry>
++
++    <entry name="pauseMarginBefore" type="Double">
++      <label>Time kept before the speech that starts after a marked pause (seconds).</label>
++      <default>0.0</default>
++    </entry>
++
++    <entry name="pauseSilenceDb" type="Double">
++      <label>The edges of a pause are this many dB below the voice level: less finds more pauses, closer to the speech.</label>
++      <default>24.0</default>
++    </entry>
++
++    <entry name="pauseMarkSilence" type="Bool">
++      <label>Mark silent pauses.</label>
++      <default>true</default>
++    </entry>
++
++    <entry name="pauseMarkBreath" type="Bool">
++      <label>Mark pauses that hold a breath.</label>
++      <default>true</default>
++    </entry>
++
++    <entry name="pauseMarkSound" type="Bool">
++      <label>Mark pauses that hold a sound as loud as the voice (laugh, cough, filler, or speech the recognizer missed).</label>
++      <default>false</default>
++    </entry>
++
++    <entry name="pauseMarkRetakes" type="Bool">
++      <label>Mark in red the retakes (a stretch said again right after) and the cuts suggested by an AI agent.</label>
++      <default>true</default>
++    </entry>
++
++    <entry name="monitorSpeedPreservePitch" type="Bool">
++      <label>Keep the pitch of the audio played at a speed other than 1 (WSOLA, more processing).</label>
++      <default>false</default>
++    </entry>
++
++    <entry name="markersKeepPlayhead" type="Bool">
++      <label>Right clicking the timeline ruler or a marker opens the menu without moving the playhead, and creating a marker does not move the playhead to it.</label>
++      <default>true</default>
++    </entry>
++
++    <entry name="trimEdgePreview" type="Bool">
++      <label>While trimming, the project monitor displays the frame at the dragged clip edge instead of the video (audio keeps playing); while moving a clip with the playback paused, it displays the frame of the clip under the playhead.</label>
++      <default>true</default>
++    </entry>
++
+     <entry name="normalizechannels" type="Bool">
+       <label>Normalize audio channels in thumbnails.</label>
+       <default>true</default>
+@@ -451,7 +715,8 @@
+ 
+     <entry name="pauseonseek" type="Bool">
+       <label>Pause playback when seeking.</label>
+-      <default>true</default>
++      <!-- Catavan: the playback goes on when seeking (clicking the ruler) -->
++      <default>false</default>
+     </entry>
+ 
+     <entry name="rewindOnStop" type="Bool">
+@@ -672,7 +937,7 @@
+     </entry>
+ 
+     <entry name="kdenliverendererpath" type="Path">
+-      <label>Kdenlive renderer install path.</label>
++      <label>Catavan renderer install path.</label>
+       <default></default>
+     </entry>
+ 
+@@ -723,13 +988,14 @@
+     </entry>
+ 
+     <entry name="maxcachesize" type="Int">
+-      <label>Kdenlive will periodically check if the cached data exceeds this limit. Data is in Mb</label>
++      <label>Catavan will periodically check if the cached data exceeds this limit. Data is in Mb</label>
+       <default>1024</default>
+     </entry>
+ 
+     <entry name="checkForUpdate" type="Bool">
+       <label>Automatically check for updates</label>
+-      <default>true</default>
++      <!-- Catavan: off, the reminder compares the Kdenlive base version and sends to the Kdenlive download page -->
++      <default>false</default>
+     </entry>
+ 
+     <entry name="usePowerManagement" type="Bool">
+@@ -738,7 +1004,7 @@
+     </entry>
+ 
+     <entry name="lastCacheCheck" type="DateTime">
+-      <label>Kdenlive will check every 2 weeks on startup if the cached data exceeds the defined maxcachesize. This is the last checked date</label>
++      <label>Catavan will check every 2 weeks on startup if the cached data exceeds the defined maxcachesize. This is the last checked date</label>
+       <default></default>
+     </entry>
+ 
+@@ -1109,7 +1375,8 @@
+ 
+     <entry name="timelinemousezoomonplayhead" type="Bool">
+       <label>Mouse zoom on timeline based on playhead position, not mouse position.</label>
+-      <default>false</default>
++      <!-- Catavan: on by default, shown in the timeline settings; centers on the action cursor when there is one -->
++      <default>true</default>
+     </entry>
+ 
+     <entry name="transitionfollowcursor" type="Bool">
+@@ -1480,15 +1747,15 @@
+       <default>true</default>
+     </entry>
+     <entry name="lastSeenVersionMajor" type="Int">
+-      <label>Last used version of Kdenlive - major.</label>
++      <label>Last used version of Catavan - major.</label>
+       <default>0</default>
+     </entry>
+     <entry name="lastSeenVersionMinor" type="Int">
+-      <label>Last used version of Kdenlive - minor.</label>
++      <label>Last used version of Catavan - minor.</label>
+       <default>0</default>
+     </entry>
+     <entry name="lastSeenVersionMicro" type="Int">
+-      <label>Last used version of Kdenlive - micro.</label>
++      <label>Last used version of Catavan - micro.</label>
+       <default>0</default>
+     </entry>
+ 
+--- a/kdenlive-26.08.2/src/mainwindow.cpp
++++ b/kdenlive-26.08.2/src/mainwindow.cpp
+@@ -54,17 +54,23 @@
+ #include "mltcontroller/clipcontroller.h"
+ #include "monitor/monitor.h"
+ #include "monitor/monitormanager.h"
++#include "monitor/monitorproxy.h"
+ #include "monitor/scopes/audiographspectrum.h"
+ #include "onlineresources/resourcewidget.hpp"
+ #include "profiles/profilemodel.hpp"
+ #include "profiles/profilerepository.hpp"
+ #include "project/cliptranscode.h"
++#include "pythoninterfaces/catavanaisetup.h"
++#include "pythoninterfaces/catavanpauses.h"
++#include "pythoninterfaces/catavansubtitles.h"
++#include "pythoninterfaces/catavansuggestions.h"
+ #include "project/dialogs/archivewidget.h"
+ #include "project/dialogs/guideslist.h"
+ #include "project/dialogs/projectsettings.h"
+ #include "project/dialogs/temporarydata.h"
+ #include "project/projectmanager.h"
+ #include "scopes/scopemanager.h"
++#include "timeline2/model/timelinefunctions.hpp"
+ #include "timeline2/view/timelinecontroller.h"
+ #include "timeline2/view/timelinetabs.hpp"
+ #include "timeline2/view/timelinewidget.h"
+@@ -112,6 +118,9 @@
+ #include <QDesktopServices>
+ #include <QDialogButtonBox>
+ #include <QFileDialog>
++#include <QCheckBox>
++#include <QHBoxLayout>
++#include <QLabel>
+ #include <QMenu>
+ #include <QMenuBar>
+ #include <QProxyStyle>
+@@ -120,6 +129,7 @@
+ #include <QStandardPaths>
+ #include <QStatusBar>
+ #include <QStyleFactory>
++#include <QToolButton>
+ #include <QUndoGroup>
+ #include <QVBoxLayout>
+ #include <QtConcurrent/QtConcurrentRun>
+@@ -237,6 +247,8 @@
+     connect(m_clipMonitor, &Monitor::passKeyPress, this, &MainWindow::triggerKey);
+ 
+     m_projectMonitor = new Monitor(Kdenlive::ProjectMonitor, pCore->monitorManager(), this);
++    connectSpeedSlider(m_clipMonitor);
++    connectSpeedSlider(m_projectMonitor);
+     connect(m_projectMonitor, &Monitor::passKeyPress, this, &MainWindow::triggerKey);
+     connect(m_projectMonitor, &Monitor::addMarker, this, &MainWindow::slotAddMarkerGuideQuickly);
+     connect(m_projectMonitor, &Monitor::addMarker, this, &MainWindow::slotAddMarkerWithCategory);
+@@ -649,6 +661,16 @@
+     m_timelineToolBar->setProperty("otherToolbar", true);
+     timelinePreview->setToolButtonStyle(m_timelineToolBar->toolButtonStyle());
+     connect(m_timelineToolBar, &QToolBar::toolButtonStyleChanged, timelinePreview, &ProgressButton::setToolButtonStyle);
++    // Catavan: the eye of the AI suggestions shows its "AI" text beside the icon
++    if (QAction *aiEye = actionCollection()->action(QStringLiteral("catavan_show_suggestions"))) {
++        auto aiEyeStyle = [this, aiEye]() {
++            if (auto *button = qobject_cast<QToolButton *>(m_timelineToolBar->widgetForAction(aiEye))) {
++                button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
++            }
++        };
++        aiEyeStyle();
++        connect(m_timelineToolBar, &QToolBar::toolButtonStyleChanged, this, aiEyeStyle, Qt::QueuedConnection);
++    }
+ 
+     timelineRender->setToolButtonStyle(toolBar()->toolButtonStyle());
+     /*ScriptingPart* sp = new ScriptingPart(this, QStringList());
+@@ -1006,6 +1028,17 @@
+         QAction *whatsThis = actionCollection()->action(KStandardAction::name(KStandardAction::WhatsThis));
+         helpMenu->insertAction(whatsThis, officialHelp);
+     }
++    // Catavan: the KDE donate action opens kde.org/donate?app=catavan, which does not exist. Donate to Kdenlive instead.
++    if (QAction *donate = actionCollection()->action(KStandardAction::name(KStandardAction::Donate))) {
++        donate->setText(i18n("Donate to Kdenlive…"));
++        disconnect(donate, &QAction::triggered, nullptr, nullptr);
++        connect(donate, &QAction::triggered, this, [] { QDesktopServices::openUrl(QUrl(QStringLiteral("https://kdenlive.org/fund/"))); });
++    }
++    // Catavan: Report Bug opens the Catavan issues instead of the KDE bug report dialog
++    if (QAction *reportBug = actionCollection()->action(KStandardAction::name(KStandardAction::ReportBug))) {
++        disconnect(reportBug, &QAction::triggered, nullptr, nullptr);
++        connect(reportBug, &QAction::triggered, this, [] { QDesktopServices::openUrl(QUrl(QStringLiteral(CATAVAN_REPOSITORY "/issues"))); });
++    }
+ 
+     // rebuild timeline clip menu
+     m_timelineTabs->buildClipMenu();
+@@ -1308,6 +1341,8 @@
+     clipTypeGroup->addAction(splitView);
+     clipTypeGroup->addAction(splitView2);
+     connect(clipTypeGroup, &QActionGroup::triggered, this, &MainWindow::slotUpdateTimelineView);
++    // Catavan: with the free track layout the tracks keep their real order, these view modes do not apply
++    clipTypeGroup->setEnabled(!KdenliveSettings::freeTrackLayout());
+ 
+     // Create audio waveform zoom actions
+     m_audioZoomIn = new QAction(QIcon::fromTheme(QStringLiteral("zoom-in")), i18n("Zoom In Audio Waveforms"), this);
+@@ -1415,7 +1450,10 @@
+     QAction *sameTrack = new QAction(QIcon::fromTheme(QStringLiteral("composite-track-preview")), i18n("Mix Clips"), this);
+     sameTrack->setWhatsThis(
+         xi18nc("@info:whatsthis", "Creates a same-track transition between the selected clip and the adjacent one closest to the playhead."));
+-    addAction(QStringLiteral("mix_clip"), sameTrack, Qt::Key_U);
++    // Catavan: overlapping clips makes the crossfades (overlapCrossfade); Mix Clips is hidden and U ungroups
++    const bool noMixClips = KdenliveSettings::removeMixClips();
++    addAction(QStringLiteral("mix_clip"), sameTrack, noMixClips ? QKeySequence() : QKeySequence(Qt::Key_U));
++    sameTrack->setVisible(!noMixClips);
+     connect(sameTrack, &QAction::triggered, this, [this]() { getCurrentTimeline()->controller()->mixClip(); });
+ 
+     // toolbar->setToolButtonStyle(Qt::ToolButtonIconOnly);
+@@ -1429,6 +1467,28 @@
+     m_buttonVideoThumbs->setChecked(KdenliveSettings::videothumbnails());
+     connect(m_buttonVideoThumbs, &QAction::triggered, this, &MainWindow::slotSwitchVideoThumbs);
+ 
++    // Catavan: split button, its menu switches thumbnails on narrow clips (a cut recording has hundreds of small
++    // pieces: skipping their cropped thumbnails makes zooming lighter)
++    auto *wideClipThumbs = new QAction(i18n("Only on Clips Wider Than a Thumbnail"), this);
++    wideClipThumbs->setWhatsThis(xi18nc("@info:whatsthis", "Skips the video thumbnails of clips narrower than one thumbnail, and shows only the first one up to two thumbnail widths. Makes zooming lighter on projects with many small clips."));
++    wideClipThumbs->setCheckable(true);
++    wideClipThumbs->setChecked(KdenliveSettings::thumbsOnWideClipsOnly());
++    connect(wideClipThumbs, &QAction::toggled, this, [](bool checked) { KdenliveSettings::setThumbsOnWideClipsOnly(checked); });
++    connect(KdenliveSettings::self(), &KdenliveSettings::thumbsOnWideClipsOnlyChanged, wideClipThumbs,
++            [wideClipThumbs]() { wideClipThumbs->setChecked(KdenliveSettings::thumbsOnWideClipsOnly()); });
++    addAction(QStringLiteral("video_thumbs_wide_clips_only"), wideClipThumbs);
++    auto *videoThumbsMenu = new QMenu(this);
++    videoThumbsMenu->addAction(wideClipThumbs);
++    auto *videoThumbsButton = new QToolButton(this);
++    videoThumbsButton->setDefaultAction(m_buttonVideoThumbs);
++    videoThumbsButton->setPopupMode(QToolButton::MenuButtonPopup);
++    videoThumbsButton->setToolButtonStyle(Qt::ToolButtonIconOnly);
++    videoThumbsButton->setMenu(videoThumbsMenu);
++    auto *videoThumbsButtonAction = new QWidgetAction(this);
++    videoThumbsButtonAction->setDefaultWidget(videoThumbsButton);
++    videoThumbsButtonAction->setText(i18n("Video Thumbnails"));
++    videoThumbsButtonAction->setIcon(m_buttonVideoThumbs->icon());
++
+     // TODO: remove icon check ones we require KF > 6.1
+     QString waveformIconName = QIcon::hasThemeIcon(QStringLiteral("waveform")) ? QStringLiteral("waveform") : QStringLiteral("kdenlive-show-audiothumb");
+     m_buttonAudioThumbs = new QAction(QIcon::fromTheme(waveformIconName), i18n("Show Audio Thumbnails"), this);
+@@ -1602,7 +1662,7 @@
+     toolbar->addSeparator();
+     toolbar->addAction(m_buttonMouseZoomOnPlayhead);
+     toolbar->addAction(m_buttonTimelineTags);
+-    toolbar->addAction(m_buttonVideoThumbs);
++    toolbar->addAction(videoThumbsButtonAction);
+     toolbar->addAction(audioThumbsButtonAction);
+     toolbar->addAction(m_buttonShowMarkers);
+     toolbar->addAction(m_buttonHideClipOverlays);
+@@ -1615,6 +1675,68 @@
+ 
+     int small = style()->pixelMetric(QStyle::PM_SmallIconSize);
+     statusBar()->setMaximumHeight(2 * small);
++    if (KdenliveSettings::monitorSpeedSlider()) {
++        // Catavan: monitors playback speed, 0x to 4x in 0.01 steps, at the left of the messages
++        auto *speedWidget = new QWidget(this);
++        auto *speedLayout = new QHBoxLayout(speedWidget);
++        speedLayout->setContentsMargins(0, 0, 0, 0);
++        speedLayout->setSpacing(2);
++        m_speedSlider = new QSlider(Qt::Horizontal, speedWidget);
++        m_speedSlider->setRange(0, 400);
++        m_speedSlider->setSingleStep(1);
++        m_speedSlider->setPageStep(25);
++        m_speedSlider->setMaximumWidth(150);
++        m_speedSlider->setMinimumWidth(100);
++        m_speedSlider->setToolTip(i18nc("@info:tooltip Catavan", "Playback speed of the monitors (double click: 1x)"));
++        m_speedLabel = new QLabel(speedWidget);
++        m_speedLabel->setMinimumWidth(QFontMetrics(m_speedLabel->font()).horizontalAdvance(QStringLiteral("-10.00x ")));
++        auto *pitchBox = new QCheckBox(i18nc("@option:check Catavan: keep the audio pitch at other speeds", "Pitch"), speedWidget);
++        pitchBox->setToolTip(
++            i18nc("@info:tooltip Catavan", "Keep the audio pitch when playing at another speed (WSOLA, uses more processing)"));
++        pitchBox->setChecked(KdenliveSettings::monitorSpeedPreservePitch());
++        speedLayout->addWidget(m_speedSlider);
++        speedLayout->addWidget(m_speedLabel);
++        speedLayout->addWidget(pitchBox);
++        auto showSpeed = [this](int value) { m_speedLabel->setText(QStringLiteral("%1x").arg(value / 100., 0, 'f', 2)); };
++        // Negative speeds (J) only show in the label, the slider stays at 0
++        m_speedSlider->setValue(qRound(qBound(0., KdenliveSettings::monitorPlaybackSpeed(), 4.) * 100));
++        m_speedLabel->setText(QStringLiteral("%1x").arg(KdenliveSettings::monitorPlaybackSpeed(), 0, 'f', 2));
++        // Every speed change restarts the audio processing: while the slider moves only the label follows, the playback
++        // gets the speed once the slider stops (or is released)
++        m_speedApplyTimer = new QTimer(this);
++        m_speedApplyTimer->setSingleShot(true);
++        m_speedApplyTimer->setInterval(120);
++        auto applySpeed = [this]() {
++            AbstractMonitor *monitor = pCore->monitorManager()->activeMonitor();
++            if (monitor && monitor->isActive()) {
++                if (auto *m = qobject_cast<Monitor *>(monitor)) {
++                    m->setPlaybackSpeed(m_speedSlider->value() / 100.);
++                }
++            }
++        };
++        connect(m_speedApplyTimer, &QTimer::timeout, this, applySpeed);
++        connect(m_speedSlider, &QSlider::valueChanged, this, [this, showSpeed](int value) {
++            showSpeed(value);
++            KdenliveSettings::setMonitorPlaybackSpeed(value / 100.);
++            m_speedApplyTimer->start();
++        });
++        connect(m_speedSlider, &QSlider::sliderReleased, this, [this, applySpeed]() {
++            if (m_speedApplyTimer->isActive()) {
++                m_speedApplyTimer->stop();
++                applySpeed();
++            }
++        });
++        m_speedSlider->installEventFilter(this);
++        connect(pitchBox, &QCheckBox::toggled, this, [this](bool checked) {
++            KdenliveSettings::setMonitorSpeedPreservePitch(checked);
++            for (Monitor *m : {m_clipMonitor, m_projectMonitor}) {
++                if (m) {
++                    m->setSpeedPreservePitch(checked);
++                }
++            }
++        });
++        statusBar()->addWidget(speedWidget);
++    }
+     m_messageLabel = new StatusBarMessageLabel(this);
+     m_messageLabel->setSizePolicy(QSizePolicy::MinimumExpanding, QSizePolicy::MinimumExpanding);
+     connect(this, &MainWindow::displayMessage, m_messageLabel, &StatusBarMessageLabel::setMessage);
+@@ -1631,9 +1753,62 @@
+     addAction(QStringLiteral("insert_mode"), m_insertEditTool);
+ 
+     KActionCategory *toolsActionCategory = new KActionCategory(i18n("Tools"), actionCollection());
+-    addAction(QStringLiteral("select_tool"), m_buttonSelectTool, Qt::Key_S, toolsActionCategory);
+-    addAction(QStringLiteral("razor_tool"), m_buttonRazorTool, Qt::Key_X, toolsActionCategory);
+-    addAction(QStringLiteral("spacer_tool"), m_buttonSpacerTool, Qt::Key_M, toolsActionCategory);
++    // Catavan: S splits at the cursor (split_timeline_clips), X selects, razor tool has no shortcut
++    const bool vegasSplit = KdenliveSettings::splitShortcut();
++    addAction(QStringLiteral("select_tool"), m_buttonSelectTool, vegasSplit ? Qt::Key_X : Qt::Key_S, toolsActionCategory);
++    addAction(QStringLiteral("razor_tool"), m_buttonRazorTool, vegasSplit ? QKeySequence() : QKeySequence(Qt::Key_X), toolsActionCategory);
++    // Catavan: Auto Ripple toggle (M, Ctrl+L with vegasShortcuts) with its mode menu replaces the spacer tool button
++    const bool vegasRipple = KdenliveSettings::autoRippleTool();
++    addAction(QStringLiteral("spacer_tool"), m_buttonSpacerTool,
++              vegasRipple || KdenliveSettings::vegasShortcuts() ? QKeySequence() : QKeySequence(Qt::Key_M), toolsActionCategory);
++    m_buttonSpacerTool->setVisible(!vegasRipple);
++    auto *autoRipple = new QAction(QIcon::fromTheme(QStringLiteral("distribute-horizontal-x")),
++                                   i18nc("@action Catavan: move the following clips with each edit", "Auto Ripple"), this);
++    autoRipple->setToolTip(i18nc("@info:tooltip Catavan", "Auto Ripple: inserting, deleting or moving a clip also moves what follows it"));
++    autoRipple->setCheckable(true);
++    autoRipple->setChecked(KdenliveSettings::autoRipple());
++    autoRipple->setVisible(vegasRipple);
++    connect(autoRipple, &QAction::toggled, this, [](bool checked) { KdenliveSettings::setAutoRipple(checked); });
++    // Catavan (vegasShortcuts): Ctrl+L toggles Auto Ripple, M adds a marker
++    const QKeySequence autoRippleKey = KdenliveSettings::vegasShortcuts() ? QKeySequence(Qt::CTRL | Qt::Key_L) : QKeySequence(Qt::Key_M);
++    addAction(QStringLiteral("auto_ripple"), autoRipple, vegasRipple ? autoRippleKey : QKeySequence(), toolsActionCategory);
++    auto *rippleModeMenu = new QMenu(this);
++    auto *rippleModes = new QActionGroup(this);
++    QAction *rippleClips = rippleModeMenu->addAction(i18nc("@option Catavan auto ripple mode", "Clips Only"));
++    QAction *rippleMarkers = rippleModeMenu->addAction(i18nc("@option Catavan auto ripple mode", "Clips and Markers"));
++    for (QAction *a : {rippleClips, rippleMarkers}) {
++        a->setCheckable(true);
++        rippleModes->addAction(a);
++    }
++    (KdenliveSettings::autoRippleMarkers() ? rippleMarkers : rippleClips)->setChecked(true);
++    connect(rippleMarkers, &QAction::toggled, this, [](bool checked) { KdenliveSettings::setAutoRippleMarkers(checked); });
++    // Catavan: pulling back keeps the grouped clips in sync, or each track moves alone
++    rippleModeMenu->addSeparator();
++    auto *rippleSyncModes = new QActionGroup(this);
++    QAction *rippleSync = rippleModeMenu->addAction(i18nc("@option Catavan auto ripple mode", "Keep Sync"));
++    rippleSync->setToolTip(i18nc("@info:tooltip Catavan", "Clips grouped with the pulled clips move along, as far as the free space allows"));
++    QAction *rippleTrackOnly = rippleModeMenu->addAction(i18nc("@option Catavan auto ripple mode", "Each Track Alone"));
++    rippleTrackOnly->setToolTip(i18nc("@info:tooltip Catavan", "Each track is pulled back as far as its own free space allows, even if grouped clips lose sync"));
++    rippleModeMenu->setToolTipsVisible(true);
++    for (QAction *a : {rippleSync, rippleTrackOnly}) {
++        a->setCheckable(true);
++        rippleSyncModes->addAction(a);
++    }
++    (KdenliveSettings::autoRippleSync() ? rippleSync : rippleTrackOnly)->setChecked(true);
++    connect(rippleSync, &QAction::toggled, this, [](bool checked) { KdenliveSettings::setAutoRippleSync(checked); });
++    auto *autoRippleButton = new QToolButton(this);
++    autoRippleButton->setDefaultAction(autoRipple);
++    autoRippleButton->setPopupMode(QToolButton::MenuButtonPopup);
++    autoRippleButton->setToolButtonStyle(Qt::ToolButtonIconOnly);
++    autoRippleButton->setAutoRaise(true);
++    autoRippleButton->setMenu(rippleModeMenu);
++    auto *autoRippleButtonAction = new QWidgetAction(this);
++    autoRippleButtonAction->setDefaultWidget(autoRippleButton);
++    autoRippleButtonAction->setText(autoRipple->text());
++    autoRippleButtonAction->setIcon(autoRipple->icon());
++    autoRippleButtonAction->setVisible(vegasRipple);
++    actionCollection()->addAction(QStringLiteral("auto_ripple_button"), autoRippleButtonAction);
++    actionCollection()->setShortcutsConfigurable(autoRippleButtonAction, false);
+     addAction(QStringLiteral("ripple_tool"), m_buttonRippleTool, {}, toolsActionCategory);
+     // addAction(QStringLiteral("roll_tool"), m_buttonRollTool, QKeySequence(), toolsActionCategory);
+     addAction(QStringLiteral("slip_tool"), m_buttonSlipTool, {}, toolsActionCategory);
+@@ -1847,11 +2022,36 @@
+               Qt::SHIFT | Qt::Key_G);
+ 
+     QAction *overwriteZone = addAction(QStringLiteral("overwrite_to_in_point"), i18n("Overwrite Clip Zone in Timeline"), this, SLOT(slotInsertClipOverwrite()),
+-                                       QIcon::fromTheme(QStringLiteral("timeline-overwrite")), Qt::Key_B);
++                                       QIcon::fromTheme(QStringLiteral("timeline-overwrite")),
++                                       // Catavan (vegasShortcuts): Shift+B / Shift+V, V is left to the volume curves
++                                       KdenliveSettings::vegasShortcuts() ? QKeySequence(Qt::SHIFT | Qt::Key_B) : QKeySequence(Qt::Key_B));
+     overwriteZone->setWhatsThis(xi18nc("@info:whatsthis", "When clicked the zone of the clip currently selected in the project bin is inserted at the playhead "
+                                                           "position in the active timeline. Clips at the insert position are cut and overwritten."));
+     QAction *insertZone = addAction(QStringLiteral("insert_to_in_point"), i18n("Insert Clip Zone in Timeline"), this, SLOT(slotInsertClipInsert()),
+-                                    QIcon::fromTheme(QStringLiteral("timeline-insert")), Qt::Key_V);
++                                    QIcon::fromTheme(QStringLiteral("timeline-insert")),
++                                    KdenliveSettings::vegasShortcuts() ? QKeySequence(Qt::SHIFT | Qt::Key_V) : QKeySequence(Qt::Key_V));
++    // Catavan (volumeCurves): V shows the volume curves of the audio tracks (V is free with vegasShortcuts)
++    auto *showVolumeCurves = new QAction(QIcon::fromTheme(QStringLiteral("audio-volume-medium")), i18n("Show Volume Curves"), this);
++    showVolumeCurves->setCheckable(true);
++    showVolumeCurves->setChecked(KdenliveSettings::volumeCurves() && KdenliveSettings::showVolumeCurves());
++    showVolumeCurves->setEnabled(KdenliveSettings::volumeCurves());
++    showVolumeCurves->setWhatsThis(xi18nc("@info:whatsthis", "Shows a volume line over each audio track. Double click the line to add a point, drag the "
++                                                             "points, right click a point for the curve type or to delete it."));
++    connect(showVolumeCurves, &QAction::toggled, this, [](bool on) { KdenliveSettings::setShowVolumeCurves(on); });
++    addAction(QStringLiteral("show_volume_curves"), showVolumeCurves, KdenliveSettings::vegasShortcuts() ? QKeySequence(Qt::Key_V) : QKeySequence());
++    // Catavan (volumeCurves): the points follow the clips under them, as Vegas' Lock Envelopes to Events; the timeline
++    // toolbar shows its button only with the curves
++    auto *followClips = new QAction(QIcon::fromTheme(QStringLiteral("object-locked")), i18n("Lock Volume Points to Clips"), this);
++    followClips->setCheckable(true);
++    followClips->setChecked(KdenliveSettings::volumeCurvesFollowClips());
++    followClips->setEnabled(KdenliveSettings::volumeCurves());
++    followClips->setVisible(showVolumeCurves->isChecked());
++    followClips->setToolTip(i18n("Lock Volume Points to Clips: moving, trimming or rippling a clip moves the volume curve points over it"));
++    followClips->setWhatsThis(xi18nc("@info:whatsthis", "When on, the volume curve points over a clip move with it when the clip is moved, trimmed or "
++                                                        "pulled by Auto Ripple. When off, the points stay at their time."));
++    connect(followClips, &QAction::toggled, this, [](bool on) { KdenliveSettings::setVolumeCurvesFollowClips(on); });
++    connect(showVolumeCurves, &QAction::toggled, followClips, &QAction::setVisible);
++    addAction(QStringLiteral("volume_curves_follow_clips"), followClips);
+     insertZone->setWhatsThis(xi18nc("@info:whatsthis", "When clicked the zone of the clip currently selected in the project bin is inserted at the playhead "
+                                                        "position in the active timeline. Clips at the insert position are cut and shifted to the right."));
+     QAction *extractZone = addAction(QStringLiteral("remove_extract"), i18n("Extract Timeline Zone"), this, SLOT(slotExtractZone()),
+@@ -1967,6 +2167,69 @@
+     extractClip->setData('C');
+     extractClip->setEnabled(false);
+ 
++    if (KdenliveSettings::pauseTools()) {
++        // Catavan: not in the "Current Selection" category, whose actions are disabled when no clip is selected (always
++        // the case in the pre-edit, which clears the selection)
++        auto *aiEditCategory = new KActionCategory(i18n("AI Editing"), actionCollection());
++        // Catavan: pause pre-edit (see pythoninterfaces/catavanpauses.h)
++        auto *pauses = new CatavanPauses(this);
++        auto *pauseMode = new QAction(QIcon::fromTheme(QStringLiteral("media-playback-pause")), i18n("Smart Pre-edit"), this);
++        pauseMode->setToolTip(i18n("Lock the clips and review, in two steps, the pauses and then the retakes marked by the transcription: only the marks can be changed"));
++        addAction(QStringLiteral("catavan_pause_mode"), pauseMode, QKeySequence(), aiEditCategory);
++        // Not checkable: the menu only shows outside the pre-edit. It enters the pre-edit, or leaves it (Exit of the
++        // pre-edit bar triggers it too).
++        connect(pauseMode, &QAction::triggered, pauses, [this, pauses]() {
++            auto timeline = getCurrentTimeline();
++            pauses->setMode(!(timeline && timeline->controller()->pauseMode()));
++        });
++        pauses->setModeAction(pauseMode);
++        addAction(QStringLiteral("catavan_detect_pauses"), i18n("Detect Pauses"), pauses, SLOT(detectInTimeline()),
++                  QIcon::fromTheme(QStringLiteral("media-playback-pause")), QKeySequence(), aiEditCategory);
++        addAction(QStringLiteral("catavan_remove_marked_pauses"), i18n("Remove Marked Parts"), pauses, SLOT(removeMarked()),
++                  QIcon::fromTheme(QStringLiteral("edit-cut")), QKeySequence(), aiEditCategory);
++        addAction(QStringLiteral("catavan_clear_pause_marks"), i18n("Clear Pause Marks"), pauses, SLOT(clearMarks()),
++                  QIcon::fromTheme(QStringLiteral("edit-clear")), QKeySequence(), aiEditCategory);
++        addAction(QStringLiteral("catavan_transcribe_again"), i18n("Transcribe Again"), pauses, SLOT(transcribeAgain()),
++                  QIcon::fromTheme(QStringLiteral("view-refresh")), QKeySequence(), aiEditCategory);
++        QAction *aiSetup = new QAction(QIcon::fromTheme(QStringLiteral("configure")), i18n("AI Setup…"), this);
++        aiSetup->setToolTip(i18n("Install the transcription engine and choose its model, language and glossaries"));
++        addAction(QStringLiteral("catavan_ai_setup"), aiSetup, QKeySequence(), QStringLiteral("settings"));
++        addAction(QStringLiteral("catavan_prepare_agent_folder"), i18n("Prepare Folder for AI Agents"), pauses, SLOT(prepareAgentFolder()),
++                  QIcon::fromTheme(QStringLiteral("folder-new")), QKeySequence(), QStringLiteral("settings"));
++        connect(aiSetup, &QAction::triggered, this, []() { CatavanAiSetup::showDialog(); });
++        // Catavan: subtitles from the transcript that follow the edit (see pythoninterfaces/catavansubtitles.h)
++        m_catavanSubtitles = new CatavanSubtitles(this);
++        auto *autoSubtitles = new QAction(QIcon::fromTheme(QStringLiteral("add-subtitle")), i18n("Automatic Subtitles"), this);
++        autoSubtitles->setCheckable(true);
++        autoSubtitles->setToolTip(i18n("Subtitles from the transcription, on the subtitle track: they follow every cut, trim and move of the clips"));
++        // Not a selection action: it works on the whole timeline, with no clip selected.
++        addAction(QStringLiteral("catavan_auto_subtitles"), autoSubtitles, QKeySequence(), static_cast<KActionCategory *>(nullptr));
++        connect(autoSubtitles, &QAction::toggled, m_catavanSubtitles, &CatavanSubtitles::setEnabled);
++        m_catavanSubtitles->setAction(autoSubtitles);
++        // Catavan: edit suggestions of an AI agent as colored zones (see pythoninterfaces/catavansuggestions.h)
++        m_catavanSuggestions = new CatavanSuggestions(this);
++        // A click on a cut suggested by the agent opens the retake step of the smart pre-edit
++        connect(m_catavanSuggestions, &CatavanSuggestions::reviewRetakes, pauses, &CatavanPauses::reviewRetakes);
++        auto *placeSuggestions = addAction(QStringLiteral("catavan_place_suggestions"), i18n("Place Agent Suggestions"), m_catavanSuggestions,
++                                           SLOT(placeAll()), QIcon::fromTheme(QStringLiteral("games-hint")), QKeySequence(),
++                                           static_cast<KActionCategory *>(nullptr));
++        placeSuggestions->setToolTip(i18n("Edit suggestions of an AI agent (images, videos, animations, sound effects, music...) as colored zones on "
++                                          "AI tracks of the timeline. They appear by themselves when the agent writes them; this shows them all and "
++                                          "creates again the AI tracks deleted"));
++        auto *showSuggestions = new QAction(QIcon::fromTheme(QStringLiteral("view-visible")), i18nc("AI suggestions, short for a toolbar button", "AI"), this);
++        showSuggestions->setCheckable(true);
++        showSuggestions->setToolTip(i18n("Show or hide the suggestions of the AI agent on the timeline tracks"));
++        addAction(QStringLiteral("catavan_show_suggestions"), showSuggestions, QKeySequence(), static_cast<KActionCategory *>(nullptr));
++        m_catavanSuggestions->setVisibleAction(showSuggestions);
++        auto eyeIcon = [showSuggestions](bool on) {
++            showSuggestions->setIcon(QIcon::fromTheme(on ? QStringLiteral("view-visible") : QStringLiteral("view-hidden")));
++        };
++        eyeIcon(showSuggestions->isChecked());
++        connect(showSuggestions, &QAction::toggled, this, eyeIcon);
++        addAction(QStringLiteral("catavan_subtitle_options"), i18n("Subtitle Options…"), m_catavanSubtitles, SLOT(showOptions()),
++                  QIcon::fromTheme(QStringLiteral("format-text-color")), QKeySequence(), static_cast<KActionCategory *>(nullptr));
++    }
++
+     QAction *extractToBin =
+         addAction(QStringLiteral("save_to_bin"), i18n("Save Clip Part to Bin"), this, SLOT(slotSaveZoneToBin()), QIcon(), QKeySequence(), clipActionCategory);
+     extractToBin->setData('C');
+@@ -2016,6 +2279,12 @@
+     act->setCheckable(true);
+     act->setEnabled(false);
+ 
++    // Catavan: speed going gradually from one value to another (a time remap), "R" as Time Remap
++    act = addAction(QStringLiteral("edit_item_speed_ramp"), i18n("Speed Ramp…"), this, SLOT(slotSpeedRampItem()), QIcon::fromTheme(QStringLiteral("speedometer")),
++                    QKeySequence(), clipActionCategory);
++    act->setData('R');
++    act->setEnabled(false);
++
+     act = addAction(QStringLiteral("clip_in_project_tree"), i18n("Clip in Project Bin"), this, SLOT(slotClipInProjectTree()),
+                     QIcon::fromTheme(QStringLiteral("find-location")), QKeySequence(), clipActionCategory);
+     act->setEnabled(false);
+@@ -2038,6 +2307,10 @@
+     addAction(QStringLiteral("cut_timeline_all_clips"), i18n("Cut All Clips"), this, SLOT(slotCutTimelineAllClips()),
+               QIcon::fromTheme(QStringLiteral("edit-cut")), Qt::CTRL | Qt::SHIFT | Qt::Key_R);
+ 
++    // Catavan: cut the selected clips at the action cursor (or playhead); without selection, the active tracks
++    addAction(QStringLiteral("split_timeline_clips"), i18nc("@action Catavan: split clips at the cursor", "Split"), this, SLOT(slotSplitTimelineClips()),
++              QIcon::fromTheme(QStringLiteral("edit-cut")), KdenliveSettings::splitShortcut() ? QKeySequence(Qt::Key_S) : QKeySequence());
++
+     addAction(QStringLiteral("delete_timeline_clip"), i18n("Delete Selected Item"), this, SLOT(slotDeleteItem()),
+               QIcon::fromTheme(QStringLiteral("edit-delete")), Qt::Key_Delete);
+ 
+@@ -2066,12 +2339,20 @@
+                                    QIcon::fromTheme(QStringLiteral("object-group")), Qt::CTRL | Qt::Key_G, clipActionCategory);
+     // "G" as data means this action should only be available for multiple items selection
+     groupClip->setData('G');
++    if (KdenliveSettings::vegasShortcuts()) {
++        // Catavan: G groups, as in Vegas
++        actionCollection()->setDefaultShortcuts(groupClip, {QKeySequence(Qt::Key_G), QKeySequence(Qt::CTRL | Qt::Key_G)});
++    }
+     groupClip->setEnabled(false);
+ 
+     QAction *ungroupClip = addAction(QStringLiteral("ungroup_clip"), i18n("Ungroup Clips"), this, SLOT(slotUnGroupClips()),
+                                      QIcon::fromTheme(QStringLiteral("object-ungroup")), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_G), clipActionCategory);
+     // "U" as data means this action should only be available if selection is a group
+     ungroupClip->setData('U');
++    if (KdenliveSettings::removeMixClips()) {
++        // Catavan: U ungroups, as in Vegas (Mix Clips is hidden)
++        actionCollection()->setDefaultShortcuts(ungroupClip, {QKeySequence(Qt::Key_U), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_G)});
++    }
+     ungroupClip->setEnabled(false);
+ 
+     QAction *sentToSequence = addAction(QStringLiteral("send_sequence"), i18n("Create Sequence from Selection"), this, SLOT(slotCreateSequenceFromSelection()),
+@@ -2180,8 +2461,9 @@
+     disablePreview->setCheckable(true);
+     addAction(QStringLiteral("disable_preview"), disablePreview);
+ 
++    // Catavan (vegasShortcuts): M adds a marker, as in Vegas
+     addAction(QStringLiteral("add_sequence_marker"), i18n("Add/Remove Timeline Marker"), this, SLOT(slotAddGuide()),
+-              QIcon::fromTheme(QStringLiteral("bookmarks")), Qt::Key_G);
++              QIcon::fromTheme(QStringLiteral("bookmarks")), KdenliveSettings::vegasShortcuts() ? Qt::Key_M : Qt::Key_G);
+     addAction(QStringLiteral("delete_sequence_marker"), i18n("Delete Timeline Marker"), this, SLOT(slotDeleteGuide()),
+               QIcon::fromTheme(QStringLiteral("bookmark-remove")));
+     addAction(QStringLiteral("delete_all_sequence_markers"), i18n("Delete All Timeline Markers"), this, SLOT(slotDeleteAllSequenceMarkers()),
+@@ -2837,7 +3119,7 @@
+     KShortcutsDialog *dialog = new KShortcutsDialog(KShortcutsEditor::AllActions, KShortcutsEditor::LetterShortcutsAllowed, this);
+ 
+     KNSWidgets::Action *downloadKeybordSchemes =
+-        new KNSWidgets::Action(i18n("Download New Keyboard Schemes…"), QStringLiteral(":data/kdenlive_keyboardschemes.knsrc"), this);
++        new KNSWidgets::Action(i18n("Download New Keyboard Schemes…"), QStringLiteral(":data/catavan_keyboardschemes.knsrc"), this);
+     connect(downloadKeybordSchemes, &KNSWidgets::Action::dialogFinished, this, [&, dialog](const QList<KNSCore::Entry> &changedEntries) {
+         if (changedEntries.count() > 0) {
+             for (auto &entry : changedEntries) {
+@@ -2954,7 +3236,7 @@
+ {
+     if (clean) {
+         if (KMessageBox::warningContinueCancel(this,
+-                                               i18n("This will delete Kdenlive's configuration file and restart the application. Do you want to proceed?"),
++                                               i18n("This will delete Catavan's configuration file and restart the application. Do you want to proceed?"),
+                                                i18nc("@title:window", "Reset Configuration")) != KMessageBox::Continue) {
+             return;
+         }
+@@ -2989,6 +3271,20 @@
+     m_buttonVideoThumbs->setChecked(KdenliveSettings::videothumbnails());
+     m_buttonShowMarkers->setChecked(KdenliveSettings::showmarkers());
+ 
++    // Catavan: free track layout switched, show the tracks in their new order
++    static bool freeTrackLayout = KdenliveSettings::freeTrackLayout();
++    if (freeTrackLayout != KdenliveSettings::freeTrackLayout()) {
++        freeTrackLayout = KdenliveSettings::freeTrackLayout();
++        for (const char *name : {"timeline_view_split", "timeline_view_split_reverse", "timeline_mixed_view"}) {
++            if (QAction *viewAction = actionCollection()->action(QLatin1String(name))) {
++                viewAction->setEnabled(!freeTrackLayout);
++            }
++        }
++        if (getCurrentTimeline() && getCurrentTimeline()->model()) {
++            getCurrentTimeline()->model()->_resetView();
++        }
++    }
++
+     // Update list of transcoding profiles
+     buildDynamicActions();
+     loadClipActions();
+@@ -3417,6 +3713,11 @@
+     getCurrentTimeline()->controller()->replaceClip();
+ }
+ 
++void MainWindow::slotSplitTimelineClips()
++{
++    getCurrentTimeline()->controller()->splitClipsAtCursor();
++}
++
+ void MainWindow::slotCutTimelineAllClips()
+ {
+     getCurrentTimeline()->controller()->cutAllClipsUnderCursor();
+@@ -4950,6 +5251,14 @@
+     }
+ }
+ 
++void MainWindow::slotSpeedRampItem()
++{
++    TimelineWidget *current = getCurrentTimeline();
++    if (current) {
++        current->controller()->speedRampItem(-1);
++    }
++}
++
+ void MainWindow::slotEditItemSpeed()
+ {
+     TimelineWidget *current = getCurrentTimeline();
+@@ -5286,8 +5595,37 @@
+     clipboard->setText(debuginfo);
+ }
+ 
++void MainWindow::connectSpeedSlider(Monitor *monitor)
++{
++    if (!m_speedSlider || !monitor) {
++        return;
++    }
++    // Catavan: the slider follows the speed set by play, J/K/L or the slider itself; below 0x or beyond 4x
++    // (J/L only) it stays at its end and the label shows the real speed
++    auto showSpeed = [this](double speed) {
++        QSignalBlocker blocker(m_speedSlider);
++        m_speedSlider->setValue(qRound(qBound(0., speed, 4.) * 100));
++        m_speedLabel->setText(QStringLiteral("%1x").arg(speed, 0, 'f', 2));
++    };
++    MonitorProxy *proxy = monitor->getControllerProxy();
++    connect(proxy, &MonitorProxy::speedChanged, this, [proxy, showSpeed]() {
++        double speed = proxy->property("speed").toDouble();
++        // A pause (0) keeps the speed of the next play
++        if (!qFuzzyIsNull(speed)) {
++            showSpeed(speed);
++            KdenliveSettings::setMonitorPlaybackSpeed(speed);
++        }
++    });
++    connect(monitor, &Monitor::playbackSpeedChanged, this, showSpeed);
++}
++
+ bool MainWindow::eventFilter(QObject *object, QEvent *event)
+ {
++    if (object == m_speedSlider && event->type() == QEvent::MouseButtonDblClick) {
++        // Catavan: back to normal speed
++        m_speedSlider->setValue(100);
++        return true;
++    }
+     switch (event->type()) {
+     case QEvent::ShortcutOverride:
+         if (static_cast<QKeyEvent *>(event)->key() == Qt::Key_Escape) {
+@@ -5548,8 +5886,8 @@
+         return;
+     }
+     if (KdenliveSettings::checkForUpdate()) {
+-        // Check if the Kdenlive version is very old
+-        const QStringList kdenliveVersion = KAboutData::applicationData().version().split(QLatin1Char('.'));
++        // Check if the Kdenlive version is very old (Catavan: the Kdenlive base version, not the application one)
++        const QStringList kdenliveVersion = QStringLiteral(KDENLIVE_VERSION).split(QLatin1Char('.'));
+         if (kdenliveVersion.size() > 2) {
+             bool ok;
+             int kdenliveYear = kdenliveVersion.at(0).toInt(&ok);
+@@ -5713,6 +6051,18 @@
+     connect(getCurrentTimeline()->controller(), &TimelineController::durationChanged, pCore->projectManager(), &ProjectManager::adjustProjectDuration);
+     connect(pCore.get(), &Core::processDragEnd, getCurrentTimeline(), &TimelineWidget::endDrag);
+     pCore->monitorManager()->activateMonitor(Kdenlive::ProjectMonitor);
++    if (m_catavanSubtitles) {
++        // Catavan: automatic subtitles follow the timeline now shown, if its project asks
++        m_catavanSubtitles->timelineChanged();
++    }
++    if (m_catavanSuggestions) {
++        // Catavan: watch the edit suggestions of an AI agent beside this project
++        m_catavanSuggestions->timelineChanged();
++    }
++    if (!getCurrentTimeline()->model()->catavanClipPlacesValid) {
++        // Catavan (volumeCurves): where the clips are, for the volume curve points to follow the next moves
++        TimelineFunctions::snapshotClipPlaces(getCurrentTimeline()->model());
++    }
+ 
+     KdenliveDoc *project = pCore->currentDoc();
+     QSignalBlocker blocker(m_zoomSlider);

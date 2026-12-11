@@ -35,6 +35,8 @@ mkdir -p "$DIR/bin" "$DIR/lib" "$DIR/share" "$CACHE/packages"
 
 log "Copying Catavan and MLT"
 cp "$PREFIX"/bin/{catavan,catavan_render,melt}.exe "$PREFIX"/bin/*.dll "$DIR/bin/"
+# whisper.cpp with Vulkan (transcription on GPUs without CUDA), when build.sh could build it
+[ ! -f "$PREFIX/bin/whisper-cli.exe" ] || cp "$PREFIX/bin/whisper-cli.exe" "$DIR/bin/"
 cp -r "$PREFIX/lib/mlt" "$PREFIX/lib/frei0r-1" "$DIR/lib/"
 cp -r "$PREFIX/share/mlt" "$DIR/share/"
 # The build is RelWithDebInfo: the debug information would make the package several times larger
@@ -90,6 +92,8 @@ while [ ${#queue[@]} -gt 0 ]; do
     [ -z "${seen[$key]:-}" ] || continue
     seen[$key]=1
     [ -f "$DIR/bin/$dll" ] && continue
+    # The Vulkan loader comes with the graphics driver (System32); a copy of the MSYS2 one would shadow it
+    [ "$key" != vulkan-1.dll ] || continue
     [ -f "$SYS/bin/$dll" ] || continue
     cp "$SYS/bin/$dll" "$DIR/bin/"
     queue+=("$DIR/bin/$dll")

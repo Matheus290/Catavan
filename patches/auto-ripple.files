@@ -23,3 +23,6 @@ kdenlive-26.08.2/src/bin/model/markerlistmodel.cpp
 kdenlive-26.08.2/src/timeline2/model/clipmodel.cpp
 kdenlive-26.08.2/src/timeline2/model/trackmodel.hpp
 kdenlive-26.08.2/src/timeline2/model/trackmodel.cpp
+# Fast ripple: when the moved clips are everything from a position on a track, requestGroupMove changes the blank before
+# them once (TrackModel::canShiftClipsFrom/shiftClipsFrom_lambda) instead of moving each clip, which was quadratic
+kdenlive-26.08.2/src/timeline2/model/timelinemodel.cpp

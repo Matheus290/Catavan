@@ -8,7 +8,7 @@ How each feature works, the decisions behind it and how it was tested. For users
   "Catavan:". The fork options are **on by default**: `pitchMethodPerClip`, `trimEdgePreview`, `actionCursor`,
   `splitShortcut`, `deleteMarkerMenu`, `clickOnClipSeeks`, `markersKeepPlayhead`, `autoRippleTool`,
   `dropPushesClips`, `monitorSpeedSlider`, `wheelZoomsTimeline`, `groupTrimPush`, `overlapCrossfade`,
-  `scrollReleasesPlayhead`, `ungroupSelectedOnly`, `removeMixClips`, `vegasShortcuts`, `clipHighlight`, `transformMirror`, `groupTracksIndependent`, `shareSpeedProducers`; the original
+  `scrollReleasesPlayhead`, `ungroupSelectedOnly`, `removeMixClips`, `vegasShortcuts`, `volumeCurves`, `clipHighlight`, `transformMirror`, `groupTracksIndependent`, `shareSpeedProducers`; the original
   `timelinemousezoomonplayhead` and `parallelrender` are now on too. Off on purpose:
   `rippleTrimLive`, the original `pauseonseek` and the initial state of the `autoRipple` toggle. New options
   follow the same rule.
@@ -106,6 +106,13 @@ How each feature works, the decisions behind it and how it was tested. For users
 - Limits: the frame of the source clip (no clip effects, no tracks above); not in GPU mode (movit) nor on the mirror
   monitor.
 - History: the first version drew a QML `Image` over the video; replaced by swapping the monitor picture itself.
+- Moving a clip (same option): `Timeline.qml` (`dragProxyArea.moveItem`) calls
+  `TimelineController::showDragFrame(clipId, dragFrame)` on each move, `hideDragFrame()` on release/cancel. With the
+  playback paused, among the dragged clip and its group (the selection included), the video clip on the highest track
+  whose drawn range covers the playhead (`getMonitorPosition`) shows its source frame there through the same
+  `showEdgeFrame`; none under it, the video comes back. The drawn range is the model position plus the offset of the
+  dragged clip from `dragFrame` (zero for a normal move, which moves the model live; the fake moves of the crossfade
+  and Auto Ripple drags have not moved it).
 
 ### Action cursor (patch `action-cursor`)
 
@@ -207,7 +214,15 @@ How each feature works, the decisions behind it and how it was tested. For users
   In the Auto Ripple drag the position is the start of the dragged clip (`rippleGuidesFrame` in `Timeline.qml`), not
   the spacer item (`requestSpacerStartOperation` may return a later clip on another track) nor the click frame (inside
   the clip): with either, a region starting between the clip start and that frame only had its end moved.
-- Tests: `tests/vegasrippletest.cpp` (includes crossfades in a ripple trim and slipped clips that move). A random test
+- Speed of a ripple move: `requestGroupMove` moved each clip of the group with `requestClipMove` (a delete and an
+  insert in the MLT playlist, each refreshing the whole playlist: quadratic). On a 30 min project of ~900 cuts, the
+  release of a drag at 20 min took ~1 s in the model and ~4 s in the GUI. Now, on the same-track branch of a final
+  move, a track where the moved clips are all the clips from a position on (at least two, no mix with a clip that
+  stays, track not locked) is shifted at once: `TrackModel::canShiftClipsFrom` / `shiftClipsFrom_lambda` grow,
+  shrink, insert or remove the blank before the first moved clip in each playlist of the track, then update the clip
+  positions and snaps (undo: the same lambda back). Other tracks still go clip by clip. Release: ~9 ms in the model.
+- Tests: `tests/vegasrippletest.cpp` (includes crossfades in a ripple trim and slipped clips that move; the fast
+  shift right, left, from 0 and next to a boundary crossfade, with undo/redo and `checkConsistency`). A random test
   of cuts, ripple trims (with the Track.qml preview), ripple drags with crossfades and ripple deletes on grouped
   audio/video clips, checking sync and `checkConsistency` after each step, found these (600 sequences pass); it is not
   kept in the repository. Cutting inside a crossfade: see `processClipCutInMix` in the crossfade section.
@@ -219,6 +234,12 @@ How each feature works, the decisions behind it and how it was tested. For users
   follows up to the end of its own material; `rippleResize` does the same and doesn't move that member in the ripple).
   Growing, each member stops at the end of its own material (upstream the whole resize failed) and a member without
   room is skipped. No ripple between group members.
+- A member that grows stops at the next clip on its track, looking at every clip of the track: a clip with a crossfade at
+  its other end sits in the other playlist of the track, where the resize alone does not see the clip in the way (unless
+  it crossfades with that clip on the side that grows).
+- `TimelineController::restoreItemsData` (the live trim put back before the crossfade trim or on release) repeats its
+  passes while they bring clips back: two grouped clips that crossfade limit each other, so the first one tried can be
+  blocked until the other is back.
 
 ### Ungroup only the clicked clips (patch `ungroup-selected`)
 
@@ -228,18 +249,25 @@ How each feature works, the decisions behind it and how it was tested. For users
   right click in `Clip.qml`) with the selection they made (`m_clickedSelection`). They only count while the current
   selection is the same set, so any other selection change (rubber band, keyboard, grouping, the spacer group of an
   Auto Ripple drag) makes Ungroup fall back to the original. A Shift+click adds to the previous clicks when the
-  selection only grew by the clicked item's group. (A first version cleared them on `selectionChanged`; the Auto
+  selection only grew by the clicked item's group. A Shift+click range (`selectItemsBetween`, vegasSelection) makes the items of the range the
+  clicked items (with Ctrl, added to the previous clicks), so Ungroup takes exactly those out of their groups while the
+  selection, which holds the rest of their groups, still drags them all. (A first version cleared them on `selectionChanged`; the Auto
   Ripple path left a stale click that still matched a later selection.)
 - `unGroupSelection` picks, in order: the clip given by the caller, the selection in single selection mode
   (Alt+click), or the clicked items still in the selection. With none of them (or none in a group), the original
   Ungroup runs. The clips taken out stay selected (and stay the clicked items; Alt+click keeps the single selection).
-- `TimelineModel::requestRemoveItemsFromGroups`: the unit that leaves is the item, or its audio/video pair (AVSplit
-  group) when the pair is inside a larger group; a pair alone is split as upstream. Each group on the way from the
-  root to a unit is destructed (`ungroupItem`, top down) and grouped again with what remains (bottom up, same type),
-  so a group left with one member disappears and nested groups lose the unit too. Undo/redo in one step
-  ("Remove from group").
-- Tested: `tests/vegasgrouptest.cpp` (group of three pairs, the audio part picking the pair, two at once, nested
-  groups, a pair alone, undo/redo).
+- Flat groups, as in Vegas (same option): Group (`groupSelection`) calls `TimelineModel::requestClipsGroupFlat`, which
+  dissolves the Normal groups of the selected items (top down) and groups all that remains in one group: leaves and
+  audio/video pairs (AVSplit groups stay linked). One undo step ("Group clips"). Unchecked, Group nests the groups as
+  upstream.
+- `TimelineModel::requestRemoveItemsFromGroups`: only the picked items leave, even one part of an audio/video pair. Each
+  group on the way from the root to an item is destructed (`ungroupItem`, top down); what remains is flattened into one
+  group with the root's type. A pair left whole is grouped again as AVSplit (`isPair`: two clips of the same media, one
+  on an audio track and one on a video track); an AVSplit root left without a valid pair becomes Normal (a clip with
+  several audio streams). A group left with one member disappears. Undo/redo in one step ("Remove from group").
+- Tested: `tests/vegasgrouptest.cpp` (group of three pairs, the video or the audio part alone leaving, two at once,
+  nested groups flattened, grouping a group with more clips, a pair alone, undo/redo; a Shift+click range of V1 clips
+  through the controller, then Ungroup).
 
 ### Selection as in Vegas (patch `vegas-selection`)
 
@@ -265,7 +293,15 @@ How each feature works, the decisions behind it and how it was tested. For users
   through `suggestSnapPoint`, Shift turns snapping off) with `updateZone(old, zone, false)` instead of moving the
   playhead. On release the zone goes back to `zoneDragOld` without undo and is set again with undo ("Set Zone"), so the
   snap points of the zone are those of `setZone`; `onCanceled` only goes back. A press on a clip, Shift+drag (rubber
-  band) and Ctrl+drag (pan) are unchanged.
+  band) and Ctrl+drag (pan) are unchanged. A release without drag clears an existing zone to (0, 0), with undo. No
+  zone drag in the pause pre-edit.
+- The zone over the tracks: `Timeline.qml` `zoneArea` (z 84, below `pauseZones`, mouse-transparent) draws
+  [zoneIn, zoneOut) in the highlight color (22% fill, solid border) over the whole tracks viewport, when zoneOut >
+  zoneIn and outside the pause mode; `Ruler.qml` hides `RulerZone` in the pause mode too. New sequences start with
+  zone (0, 0) instead of Kdenlive's (0, 75) (`ProjectManager::initSequenceProperties`), so no blue block appears
+  that nobody set. The smart pre-edit takes the zone as its part first (`CatavanPauses::chooseScope`). A double click
+  on a clip or composition (tracksArea `onDoubleClicked`, `getItemAtPos`) sets the zone to its span
+  [modelStart, modelStart + clipDuration) with undo ("Set Zone"); not in the pause pre-edit.
 - Unchecked: the drag moves the playhead, as upstream.
 
 ### No Mix Clips, U ungroups (patch `remove-mix-clips`)
@@ -297,6 +333,9 @@ How each feature works, the decisions behind it and how it was tested. For users
   `group_clip` G besides Ctrl+G (`setDefaultShortcuts`), `auto_ripple` Ctrl+L (M without the option). The Spacer tool
   loses M when Auto Ripple is off (M is the marker). Ctrl+L was free (L seeks forward, Shift+L / Ctrl+Shift+L lock
   tracks).
+- `insert_to_in_point` Shift+V and `overwrite_to_in_point` Shift+B (upstream V and B): V is kept for the volume curves
+  of the tracks. Shift+V and Shift+B were free. Before the change, V looked like a paste to users: it inserts the zone
+  of the clip selected in the bin, not the clipboard (Ctrl+V).
 
 ### Automatic crossfade (patch `crossfade`)
 
@@ -308,7 +347,8 @@ How each feature works, the decisions behind it and how it was tested. For users
 - `TimelineModel::planCrossfadeMove`: each moved clip may cover the end of a clip and/or the start of another one on
   its track; covering a clip, overlapping two mixes or entering an existing mix is invalid, and
   `suggestCrossfadeMove` stops at the last valid position on the way. Compositions and subtitles of the group just
-  move along.
+  move along. The clips that stay are looked up by binary search in a list per track sorted by start (`Stay`), built
+  only for the tracks asked: a drag step over a track of ~900 clips went from ~31 ms to ~1 ms.
 - An overlap of one frame is invalid (the mix is cut in the middle, one side would be empty: wrong snaps and track
   duration); the drag stops before it.
 - `requestCrossfadeMove` (on release): removes the mixes of the moved clips with clips that stay; computes the final
@@ -635,6 +675,14 @@ How each feature works, the decisions behind it and how it was tested. For users
 - Tests: `tests/vegastracklayouttest.cpp` (one stream, busy tracks, pushing drop, moving tracks across kinds, a
   generated file with four audio streams, option off). `checkConsistency` refuses an AVSplit group with more than two
   clips; upstream groups a multi-stream drop the same way (checked), so the four streams case does not call it.
+- Copy/paste: the clipboard stores track positions (`track`, `mirrorTrack`, `masterTrack`, `masterAudioTrack`) and the
+  paste assumes all audio tracks are below the video tracks: the span of the video positions is the number of video
+  tracks needed, an audio position is an index in the audio tracks. With audio tracks between video tracks, copying
+  clips of V1 and V2 asked for three video tracks ("Not enough tracks to paste clipboard"). The copy and the paste
+  (and the group JSON of the copy, `GroupsModel::toJson(roots)`) use `TimelineModel::getClipboardTrackPosition` instead: the position the track would have with the audio tracks
+  below (audio: index among the audio tracks; video: audio count + index among the video tracks), the same number as
+  `getTrackPosition` in the upstream layout. Not behind the option: it changes nothing in that layout. Test:
+  `tests/vegaspastetest.cpp`.
 - Upstream `modeltest` with the option on also fails where it checks the classic layout on purpose: an audio+video
   track pair inserted with the audio below all video tracks (lines 214-221) and a track move refused across kinds
   (line 258); both pass with the option off. `vegasgrouptest` turns the option off (written for the classic layout).
@@ -644,6 +692,495 @@ How each feature works, the decisions behind it and how it was tested. For users
 - `data/layouts/editing.json` (the layout loaded when there is no saved layout) has two areas on top: media + Library
   | Project Monitor + Clip Monitor + Speech Editor + Notes. The middle area became an empty KDDockWidgets placeholder
   (no `guestId`) so the indexes of the other items don't change.
+
+### Cached timeline colors (patch `timeline-color-cache`)
+
+`TimelineController` colour getters (`groupColor`, `selectionColor`, `videoColor`…) used to build a new `KColorScheme`
+on every call. The clip delegates read `groupColor`/`selectionColor` whenever a clip's selection changes, and dropping a
+dragged clip clears the selection of every clip (`requestSpacerEndOperation` → `requestClearSelection`): on a project
+with 500+ clips this took about 2 s, ~95 % of it inside the `KColorScheme` constructor (sampled with gdb). The scheme is
+now cached in `colorScheme()`, keyed by `QPalette::cacheKey()` and the colour group, so a theme change rebuilds it. The
+same cost exists upstream.
+
+The Auto Ripple drag (and its plain move to another track) moves the clip and everything after it on each mouse move.
+On a big project the mouse sends moves faster than they are computed, and the queue made the clips arrive seconds after
+the mouse stopped (11 s after a long slow drag). `tracksArea.onPositionChanged` now stores a copy of the event in
+`pendingDragMove` and computes it with `Qt.callLater(flushDragMove)`, so only the last move of each event loop pass runs
+(`dragMove`); `onReleased` computes a pending move first, `onCanceled` drops it. This part lives in Timeline.qml (patch
+`auto-ripple`).
+
+Snapping during those fake drags: `suggestClipMove` used to leave the moved items at their real place in the snap model
+(upstream ignores them only for real moves; `ignored_pts` holds their fake place). Their original edges attracted the
+drag, so a clip dragged with many clips after it snapped to where its followers were instead of to its neighbor, mostly
+zoomed out (larger snap distance). With `fakeMove` their real points are now ignored around `getBestSnapPos` (patch
+`crossfade`; test "Auto Ripple drag back next to the clip before snaps…" in `vegascrossfadetest`).
+
+### Faster zoom on cut projects (patch `zoom-speed`)
+
+A zoom step updated every clip of the project: `timeScale` was bound to `timeline.scaleFactor` for all of them, and
+`Clip.onTimeScaleChanged` sets `x`/`width`, which re-evaluates dozens of child bindings. On a cut recording (723 clip
+items) that was ~160 ms of main thread per step (QML profiler: 34,704 handler runs for 48 steps), most of it for clips
+off screen. `Clip.timeScale` now follows the zoom through `Binding on timeScale { when: visible; restoreMode:
+RestoreNone }`: a hidden clip keeps its last zoom and catches up when it shows (`onTimeScaleChanged` places it from
+`displayStart`). The value reads `scaleFactor` only when visible (a Binding evaluates its value even when inactive), and
+a clip created hidden turns its initial binding into a plain value in `Component.onCompleted`. Checked offscreen with a
+temporary timer comparing every visible clip's `x`/`width` with `displayStart`/`clipDuration × scaleFactor` during
+zoom loops (14,526 checks, no mismatch). Anything reading the geometry of a hidden clip gets its last zoom.
+
+`displayStart` is the fake position of the current drag (`fakeStart`), else `modelStart`. It once read the
+`fakePosition` role directly, but several ends of a drag (upstream code: the spacer end, the end of a fake move in the
+Insert/Overwrite modes) clear the fake position in the model without notifying it, so the role kept the last drag
+position. Upstream placed clips on zoom from `modelStart` and never noticed; with `displayStart`, a zoom or the clip
+coming into view drew it where an Auto Ripple drag had left it: it looked cut, with a gap, but played in place, and a
+new drag fixed it. Now `fakeStart` follows `fakePosition` and is reset by any change of `modelStart` (a real move ends
+the drag for the clip), and `requestSpacerEndOperation` clears and notifies the fake state of every moved item.
+
+`ClipThumbs.qml` (in/out and in-frame modes) shows no thumbnail on a piece narrower than one thumbnail, and only one up
+to two thumbnails wide: hundreds of small pieces each loaded and drew a cropped thumbnail. Measured on the same project,
+zooming in and out over a zoomed-in range: main thread 6.2 s → 3.7 s, thumbnail loader thread 2.0 s → ~0 (both
+changes together; with only the visible-clip binding, the thumbnail rule adds little once the thumbnails are cached).
+The rule is the option `thumbsOnWideClipsOnly` (group `timeline`, default on), switched in the menu of the timeline
+toolbar's video thumbnails button (now a split button, action `video_thumbs_wide_clips_only`); off restores the
+inherited rule (two thumbnails above one thumbnail width, otherwise one). `ClipThumbs.qml` reads it as
+`K.KdenliveSettings.thumbsOnWideClipsOnly`, so switching it updates the timeline at once.
+
+To profile QML again: add `QQmlDebuggingEnabler::enableDebugging(true)` at the start of `main()` (temporarily), run
+with `-qmljsdebugger=port:N` and `qmlprofiler --interactive -a localhost -p N`; drive the zoom through D-Bus
+(`activateAction view_zoom_in/view_zoom_out`). Run such instances with their own `TMPDIR`: the `catavanlock` crash
+marker lives in the temp folder and a killed instance makes the next start show the crash recovery screen.
+
+### Speed ramp (patch `speed-ramp`)
+
+Clip menu > Speed Ramp…: the speed goes in a straight line from a start value to an end value (10% to 1000%), with the
+pitch algorithm of the speed dialog (none, Rubberband, WSOLA). Kdenlive's Time Remap only has constant speeds between
+keyframes and Rubberband on/off; MLT's `speed_map` would do a true ramp but the rest of Kdenlive (resize, the Time Remap
+dialog, thumbnails) only knows `time_map`, so the ramp is a `time_map` with a keyframe every few frames (at most ~200,
+`TimelineFunctions::speedRampMap`).
+
+- The content is kept: duration = content × 2 / (start + end), content = what the clip plays now (its in/out, or through
+  its time remap: `speedRampContent`), so a new ramp on a ramped clip plays the same frames. The curve is scaled so that
+  rounding the duration to whole frames doesn't change the content.
+- `TimelineFunctions::requestSpeedRamp`: enables the time remap on the clip and its A/V partner, resizes them (with
+  `rippleResize` when "Move the following clips" is checked, default = Auto Ripple; otherwise the room after the clip
+  must be free), then sets `time_map`, `pitch`, `pitch_method` and `catavan_ramp` ("start;end", read back by the dialog)
+  on both links. The undo/redo lambdas look the link up each time: undoing the time remap rebuilds the chain. Refused for
+  clips with a speed change (as Time Remap) and for images, colors and titles.
+- `ClipModel::refreshProducerFromBin` and `useTimeRemapProducer` carry `pitch_method` and `catavan_ramp` with the other
+  remap properties. Remove Ramp in the dialog is Kdenlive's time remap removal (back to the input duration, no ripple).
+- MLT `link_timeremap`: `pitch_method=wsola` selects the `wsola` filter (fallback rbpitch), with speed = labeled
+  frequency / source frequency, then the resampler converts to the requested frequency. Checked with melt on a 440 Hz
+  tone ramped 100% → 20% (10 s → 16.68 s): WSOLA and Rubberband stay at 440 Hz, without compensation the pitch falls to
+  ~108 Hz at the end, no dropouts.
+- A time map read through a link that hasn't played has no profile, and clock times then parse wrong: read it through
+  `Mlt::Properties` with the project profile, as `TimeRemap` does (`speedRampSourceAt`).
+- Test: `vegasspeedramptest` (ramp, content kept, speed at start/middle/end, ripple, no room, undo/redo, ramp over a
+  ramp, speed-up, refusal with a speed change).
+
+### Volume curves (patch `volume-curves`)
+
+Option `volumeCurves`; `showVolumeCurves` is the state of Show Volume Curves (`show_volume_curves`, Sequence menu, V with
+`vegasShortcuts`, which moved the clip zone insertion to Shift+V). As Vegas' volume envelopes, on audio tracks only.
+
+- Storage: the Kdenlive "Volume" effect (`volume`, keyframed `level` in dB) of the track, marked with
+  `kdenlive:catavan_volume_curve=1` (`EffectStackModel::volumeCurveProperty`, `volumeCurveEffect()`). Upstream Kdenlive
+  sees a normal keyframed track effect and plays it. Not an internal filter (`internal_added`): the upstream mixer
+  takes any internal `volume` filter of the track as its fader.
+- Order: the curve is the last effect of the track (`doAppendEffect` moves it after an effect added to a track, in the
+  same undo step). The mixer filters (fader, balance, level meter) are internal and always after the track effects, so
+  the chain is: clip effects and fades → crossfades (track mix) → track effects → curve → mixer fader → meter. The
+  fader is also a gain, so its place relative to the curve does not change the sound.
+- Range: the curve is in timeline frames and covers the whole timeline: the effect gets in 0 and out 2^24 - 1, and
+  `adjustStackLength` skips it (upstream resizes track effect keyframes to the track duration, which would move or drop
+  points after the last clip). Whether the points follow moved clips is the option below.
+- Interpolation: MLT interpolates `level` in dB with the keyframe type of each point (the segment that starts there).
+  Default `mlt_keyframe_quadratic_in_out` (`f`), as Vegas' smooth fade; the menu also has Linear, Fast (cubic out),
+  Slow (cubic in) and Hold (discrete). Upstream `KeyframeModel::convertFromMltType` read the quadratic in-out as linear
+  and wrote it back so: `KeyframeType::QuadraticInOut` was added.
+- `TimelineFunctions::volumeCurvePoints` / `volumeCurveAnim` / `volumeCurveValue(s)` read and write the animation
+  through `Mlt::Properties` with the project profile; `setVolumeCurve` creates the effect when missing, removes it with
+  an empty curve and sets `level` with undo (`previous` gives the curve before a live drag). After setting `level` the
+  keyframe model of the effect is refreshed (the effect panel shows the same keyframes).
+- View: `TimelineModel::VolumeCurveRole` (track) gives the animation to `Track.qml`, also when the effect panel edits it
+  (`TrackModel::connectVolumeCurve`). The layer draws only the visible part (a `Canvas` at `scrollView.contentX`),
+  sampling the curve as MLT plays it every 2 pixels (`TimelineController::volumeCurveSamples`, parsed once per paint).
+  Vertical scale (`volumeCurveHeight` / `volumeCurveDb`): 0 dB in the middle; above, linear in dB up to +6 dB at the
+  top; below, height = 0.5 × √amplitude (-6 dB at 35%, -12 dB at 25%, -20 dB at 16%, silence at the bottom). A taller
+  track gives more precision. The line is 3 px green (#378a00) with a black edge, nothing filled below it (the grouped clips have a blue border). The points are not rebuilt while one is dragged (the delegate holding the
+  mouse would be destroyed): `dragVolumeCurvePoint` changes the curve without undo and keeps the frame between the
+  neighbors, `endVolumeCurveDrag` pushes one undo step from the curve saved by `beginVolumeCurveDrag`. Shift keeps the
+  frame, Ctrl the gain; the gain is shown next to the cursor (`valueLabel`).
+- Clicks on the line: the clip under the mouse gets the hover, and with it the drag proxy of `Timeline.qml`, which sits
+  above the tracks and takes the presses (a full-size MouseArea of the curve, below it, almost never got them). So a
+  passive `HoverHandler` finds the line (4 px) and puts a small hover-enabled MouseArea (`lineGrab`, 30 × 8 px) on
+  the line under the mouse: as the points, it takes the hover from the clip (whose `onExited` ends the drag proxy) and
+  gets both buttons. Only right on the line: 0 dB is the middle of the track, where the clips are grabbed (an 8 px
+  tolerance made the audio clips hard to drag). Leaving the line over a clip calls `root.regainFocus`, so the clip
+  gets the drag proxy back at once. There: double click adds a point (`addVolumeCurvePoint`, on the line, the sound does not change
+  until it is dragged), right click opens the menu (`showVolumeCurveMenu`, a QMenu), a drag moves the whole line when
+  the curve has no point or one (`dragVolumeCurveLevel`: a single point at frame 0, as Vegas). A drag that created the
+  curve without undo is taken out and created again with undo in `endVolumeCurveDrag` (one undo step).
+- The menus open on the click (after the release, `Qt.callLater`): a QMenu opened in `onPressed` took the release, the
+  MouseArea stayed pressed for good and the line of that track no longer took the clicks.
+- Lock Volume Points to Clips (`volumeCurvesFollowClips`, default on; action `volume_curves_follow_clips` in the
+  Sequence menu and on the timeline toolbar, visible only with the curves), as Vegas' Lock Envelopes to Events. No
+  timeline operation knows about the curves: `Core::pushUndo(undo, redo, text)`, which every step of the timeline goes
+  through, calls `TimelineFunctions::volumeCurvesFollowClips` with the step's lambdas. It compares the clips of the
+  audio tracks with `TimelineModel::catavanClipPlaces` (id → track, position, in, playtime, speed at the last step),
+  moves the points of each clip by how far its content moved on its track (position change minus the change of the
+  in point, so a trim of the start moves nothing) and adds the curve change to the same step (after it on redo,
+  before it on undo). Both lambdas take the places again after running, so undo and redo leave them right; the first
+  places are taken in `MainWindow::connectTimeline`. Rules: a point belongs to the clip under it (its end frame
+  counts, for the points of a fade out); a point in a gap moves with the clip after it when the clip before moved by
+  as much (a ripple) or was deleted, and goes if it lands before the end of the clips now before that clip (the gap
+  was cut); points of a deleted clip, or that end up out of their trimmed clip, are removed only when other clips of
+  the track moved (a ripple); a clip that changed track leaves its points (moving them would change the level of
+  the whole other track before its first point); a moved point replaces one that stayed on the same frame.
+  Steps pushed as a `QUndoCommand` (`Core::pushUndo(QUndoCommand *)`) are not followed. The computation is
+  `volumeCurvesFollowed(timeline, before, after)` (pure, the new animation of each curve that changes).
+- Drag preview: a clip drag moves the clip without undo (normal drag) or to a fake place (crossfade drag and the
+  Auto Ripple drag, which is a spacer operation of the `tracksArea`: `suggestItemMove(..., fake)` /
+  `suggestCrossfadeMove`), so no step runs until the release. At each step of the drag (`dragProxyArea` `moveItem`,
+  and `tracksArea` for the ripple and its plain move to another track, `root.previewVolumeCurves()`) `Timeline.qml` calls
+  `TimelineController::previewVolumeCurves`: `volumeCurvesFollowed` from the places of the last step to
+  `TimelineFunctions::clipPlaces(timeline, true)` (fake places included) gives the curves shown meanwhile
+  (`m_volumeCurvePreview`, read by `volumeCurvePoints` / `volumeCurveSamples` / `volumeCurveHeightAt` through
+  `shownVolumeCurve`); signal `volumeCurvePreviewChanged(tid, active)`. While previewing, `Track.qml` hides the point
+  items and the canvas draws the points (rebuilding hundreds of items at each mouse move would be slow). The release
+  (or a cancel) calls `clearVolumeCurvePreview` after the final move, whose undo step moved the points for good.
+- Speed: each change of a curve sets `level`, and `AssetParameterModel::internalSetParameter` rebuilds the keyframe
+  model (`KeyframeModel::parseAnimProperty`). Upstream removed and added the keyframes one by one, each chaining its
+  undo to the previous ones (copies of a growing `std::function` chain: quadratic), and `removeKeyframe` and the delete
+  lambda serialized the whole animation four times per keyframe for `qDebug` (evaluated even when not printed). With
+  a 437 point curve, the move of one clip took 2.3 s. `parseAnimProperty` now clears the list directly (as
+  `removeAllKeyframes`, the first keyframe stays, one remove-rows signal) and gives each keyframe a fresh undo that
+  is dropped (it had none before either); the debug serializations are gone: 26 ms. This speeds every effect with
+  many keyframes.
+- Test: `tests/vegasvolumecurvetest.cpp` (points and types, quadratic in-out values, effect created last and removed
+  with undo, another effect goes before the curve, a shorter track keeps the points, video tracks refused; the points
+  follow a moved clip, a ripple of two clips with the gap between them, a deleted clip pulled over, and stay with the
+  option off; the drag preview changes nothing and equals the release, also from a fake place; three changes of a
+  500 point curve under 1.5 s).
+
+### Word-level transcription for AI agents (`data/scripts/catavan-ai/`, in progress)
+
+Goal: let an AI agent (Claude Code, Codex) edit a project through the transcript. Independent from the inherited
+Kdenlive speech feature (`src/pythoninterfaces/`, `openai-whisper` in a venv under the app data folder), which stays
+untouched.
+
+- `transcribe.py MEDIA` runs WhisperX (faster-whisper + wav2vec2 alignment) and writes `<media>.words.json` (word ID,
+  start, end, confidence, loudness relative to the median word in dB, `estimated` when the aligner gave no time and it
+  was interpolated) and `<media>.txt` (one sentence per line as `[first-last] text`, pauses ≥ 0.7 s marked, no
+  timestamps: ~3k tokens for 8 minutes of speech). Times are always source-file time, so timeline cuts and speed never
+  desynchronize the transcript. All the files made from a media (`.words.json`, `.txt`, `.pauses.txt`, `.cuts.json`,
+  their `.old` copies) go into a `transcripts/` folder next to it (`retakes.in_folder`, `CatavanPauses::inAiFolder`),
+  not loose among the media; if the media folder is not writable, into `<data>/transcripts/<sha1>/`. Files of older
+  versions next to the media are moved into `transcripts/` the first time they are looked up
+  (`retakes.move_into_folder`, `CatavanPauses::moveIntoAiFolder`: `transcriptPath()`, `output_base()`, the agent's
+  `Transcripts.get`); where the folder can't be written they stay and are still read there.
+- Audio track: `--list-tracks` prints every audio stream with its mean volume (one decode pass; the `volumedetect`
+  instances are named `volumedetect@tN` because ffmpeg prints the reports in no fixed order). `--audio-track 1,3`
+  mixes tracks. Without it the script only proceeds alone when exactly one track has sound; otherwise exit code 2.
+- AI data folder (`--data-dir`, default `$CATAVAN_AI_DATA` or `~/.local/share/catavan/ai`): `HF_HOME`, `TORCH_HOME`,
+  `XDG_CACHE_HOME`, `PIP_CACHE_DIR`, `UV_CACHE_DIR`, `NLTK_DATA` point inside it. The script sets `umask 022` and
+  removes group write from the NLTK folder: NLTK refuses to read or download into group-writable folders, and the
+  aligner needs its `punkt_tab` sentence splitter.
+- Environment: `uv` (static binary) installs a managed Python 3.12 (WhisperX/torch don't support the 3.14 of current
+  distributions) and `uv pip install whisperx` into `<data>/envs/whisperx` (~7 GB with CUDA torch).
+- Device `auto` uses CUDA when torch sees it (default model `large-v3-turbo`, float16) and the CPU otherwise (`medium`,
+  int8). Measured: 8:25 of speech in 36 s on the GPU.
+- GPU check (`gpu_status`, used by `pick_device` and `--check`): a CUDA card is used only if this torch build has
+  kernels for its compute capability (the cu128 build starts at sm_70: GeForce 20 series and later; GTX 10 and older
+  fall to the CPU instead of failing mid-run) and it has at least `MIN_GPU_GB` (1.9). AI Setup names a card it cannot
+  use (`gpu_unsupported`).
+- Vulkan (`--device vulkan`, or `auto` when CUDA is not usable): whisper.cpp (`whisper-cli`, built with
+  `GGML_VULKAN`, static, installed next to `catavan`; `CatavanAiSetup::whisperCli()` passes it as `--whisper-cli`) runs
+  the recognition on Intel, AMD (integrated included) and older NVIDIA GPUs. `vulkan_devices` lists them by running
+  whisper-cli on an empty model file (it prints its devices, then fails on the bad magic); software renderers are not
+  listed. The audio is fed as WhisperX feeds faster-whisper: `speech_chunks` (pyannote voice detection on the CPU,
+  merged into ≤ 30 s chunks), one WAV per chunk, one whisper-cli run for all (`-nt -bs 5 -mc 0`), one segment per
+  chunk, then the usual wav2vec2 alignment (CUDA if usable, else CPU). Fed the whole file, whisper.cpp (with or without
+  its own voice detection) dropped the repetitions the retake detection needs, and its token times are unusable with
+  its voice detection on. Models: quantized ggml (`WHISPERCPP_MODELS`, large-v3-turbo q5_0 by default), downloaded to
+  `<data>/cache/whispercpp/`. A failing model retries with `small` (cards with 1-2 GB), then the CPU unless Vulkan was
+  asked for. Measured on 14:52 (RTX 2060 through Vulkan): 82 s with CUDA alignment, 4:17 with CPU alignment; 92 % of
+  the words equal to WhisperX on CUDA, 16 retakes found against 20.
+- `setup_env.sh` installs the CUDA build of torch (PyPI, ~7 GB) only when `nvidia-smi` reports compute capability
+  7.0 or later; otherwise `--torch-backend cpu` (2.5 GB in all): with Vulkan, torch only runs the voice detection and
+  the alignment. Measured as a new notebook would (CPU torch, Vulkan, language detected, models downloaded on first
+  use): 14:52 in 5:26.
+- Resources folder (`aiResourcesDir`, AI Setup > AI agents): the user's collection of music, sound effects, images
+  and videos. `Prepare Folder for AI Agents` passes it to `catavan_agent.py init --resources`, which names it in
+  AGENTS.md (`{{RESOURCES}}`). `catavan_agent.py resources DIR` prints a summary by subfolder; with words, the files
+  whose path has them all (case and accents ignored, `--kind audio|video|image`), with durations (ffprobe when found).
+- Building whisper-cli: `./build.sh whisper` (part of the default build; skipped with a note without `glslc`); the
+  Flatpak builds it as the `whisper-cpp` module (with `spirv-headers`, build-time only), the AppImage collects it, the
+  Windows package copies it and leaves out `vulkan-1.dll` (the driver's loader must be used). Needs at build time the
+  Vulkan headers, `glslc` (shaderc) and SPIRV-Headers (setup.sh installs them); at run time only the Vulkan loader of
+  the graphics driver.
+- Blocks and queue: the audio is transcribed in blocks of ~5 min (`audio_blocks`, each cut at the quietest half second
+  within 20 s of its target), one model load for all. When a block runs out of GPU memory (shared with the editor's
+  own decoding: 6 GB cards fail with batch 16; pyannote reports it as a `MemoryError` "batch_size (32) is probably too
+  large"), only that block is retried one level lower (`GPU_LEVELS`: float16 batches 16/8/4, then int8_float16 with
+  the voice detection on the CPU, batches 4/2/1); the level stays for later blocks. Only past the last level, and in
+  auto mode, do the remaining blocks go to the CPU. Alignment falls back to the CPU on its own. Each retry starts
+  outside the `except` block, or the traceback keeps the failed model in GPU memory. Measured with 3.4 GB of the 6 GB
+  held by another process: 14:52 in 6:40 on the GPU (int8, batch 2) against 14:51 on the CPU.
+- Glossary files (`--glossary`, one term per line, `wrong -> right` keeps the right side) feed Whisper's initial prompt
+  and hotwords.
+- Progress on stdout as `progress <pct> <stage>`, then `done <words.json>`; errors on stderr.
+- Pauses (`pauses.py`) are found on the audio in 10 ms frames, not in the gaps between words: the aligner often
+  stretches a word over the silence next to it, so a real pause may have no gap at all. Speech = frames above the
+  median voice peak − 15 dB (runs shorter than 50 ms — clicks — ignored); each stretch between speech runs is trimmed
+  at both ends while still above the silence level, `voice − silence_db` (`--silence-db`, default 24, kept in
+  `levels.silence_below_voice`; clamped between room tone + 3 dB and the speech level), which leaves word tails and
+  attacks out. Speech-level runs ≥ 0.25 s that words cover less than 20 % are listed as `sound`. Words only name the
+  pause's neighbours (a word that starts more than 0.1 s before the pause belongs before it even when the aligner
+  stretched its end into the pause). Pieces ≥ 0.2 s are written to `<media>.pauses.txt` (one line per pause: ID `pN`,
+  start, duration, length micro/short/medium/long at 0.3/0.7/1.5 s, content, position, word IDs around it, 3 words of
+  context) and to the `pauses` array of the JSON. Content: `silence` (nothing above room tone + 6 dB), `breath` (quiet activity, less than
+  1 s or less than half the pause), `silence+breath` (same in a pause ≥ 1.5 s), `sound` (the speech-level runs above,
+  or quiet activity filling most of the pause: laugh, filler, music, background noise or missed speech). Room tone is the 10th percentile of the frames above -100 dB: a noise gate (OBS)
+  drops the signal to digital silence between phrases, which would otherwise pull the estimate to -180 dB. 30 ms at
+  each end of a pause are ignored when looking for breaths. `--pauses-only` keeps the `silence_db` of the transcript
+  unless `--silence-db` is given. The `.txt` marks pauses
+  ≥ 0.7 s and sounds ≥ 0.3 s inline with their ID, e.g. `(p14 20.2s silence+breath)`. `--pauses-only` recomputes
+  them from an existing transcript in about a second (no speech recognition), to tune thresholds.
+- Retakes (`retakes.py`, standard library only): `<media>.cuts.json` next to the transcript holds suggested cuts by
+  word IDs (`from`, `to`) with their source times (`start` = first word, or the end of a pause right before it; `end` =
+  start of the next word, or the end of the pause before it, so the hesitation goes with the cut), `kind`, `source`
+  (`auto` / `agent`) and `reason`. The detector (run by every `write_outputs`, i.e. also `--pauses-only`, and by
+  `catavan-agent cuts detect`) looks for a restart: a word after a strong break (pause >= 0.25 s, sentence end,
+  `...`) that repeats words of a stretch starting at most 60 words / 45 s before at a weak break (comma allowed). At
+  least 3 repeated words with one of 4+ letters, or 1-2 when the stretch trails off with `...` and has <= 12 words;
+  the stretch may have at most 4 words per repeated word (longer = a recap or a list). Overlapping stretches merge.
+  Re-detecting keeps `agent` cuts and skips the `dismissed` pairs (`cuts remove` of an auto cut). Retakes told with
+  other words are for an agent: `catavan-agent cuts add MEDIA FIRST LAST --reason ...`. In the app they are category
+  94 (`PauseRetake`, red, drawn over the pauses, `z: 1` in `Clip.qml`), option `pauseMarkRetakes` (panel checkbox
+  Retakes); the comment shows the reason only for agent cuts. A transcript without a cuts file counts as outdated, so
+  the pre-edit runs `--pauses-only` once and writes it.
+- AI setup (`src/pythoninterfaces/catavanaisetup.*`, Sequence > Pauses > AI Setup…): shows the AI data folder and
+  the engine state from `transcribe.py --check` (one `check {json}` line: Python, whisperx, torch, faster-whisper,
+  ctranslate2 versions, CUDA and GPU name/memory, Whisper models in the Hugging Face cache; exit 1 when whisperx or
+  torch is missing). Install/Repair runs `setup_env.sh DATA_DIR` (bash): `uv` from `<data>/bin`, PATH, or downloaded
+  from the GitHub latest release (curl/wget, Linux/macOS, x86_64/aarch64); `uv venv --python 3.12` with
+  `UV_PYTHON_INSTALL_DIR=<data>/python`, `UV_PYTHON_PREFERENCE=only-managed`, `UV_NO_CONFIG=1`, cache
+  `$UV_CACHE_DIR` or `<data>/cache/uv`; `uv pip install -r requirements.txt`; then `--check`. It refuses a fresh
+  install with less than 12 GB free; running it again only installs what is missing (7 s from a warm cache). Progress
+  as `progress N stage`. **Windows:** `setup_env.ps1` (PowerShell 5, run with `-ExecutionPolicy Bypass -File`) does the same with `uv-<arch>-pc-windows-msvc.zip` and `envs/whisperx/Scripts/python.exe`. PyPI has only the CPU torch for Windows, so a CUDA-capable card gets `--extra-index-url https://download.pytorch.org/whl/cu128 --index-strategy unsafe-best-match` (the PyTorch index lacks the Windows torchcodec; resolved with `uv pip compile --python-platform x86_64-pc-windows-msvc`: torch 2.8.0+cu128, ctranslate2 4.9.2, as on Linux). CTranslate2 needs cuBLAS/cuDNN, which the torch CUDA wheel carries in `torch/lib`: `transcribe.py` adds that folder to the DLL search path on Windows. The scripts write UTF-8 on Windows (`reconfigure`; pipes default to the ANSI code page), and the AGENTS.md command uses the engine's python (`sys.executable`; Windows has no python). Not run on Windows by me (written on Linux; the script is ASCII, as PowerShell 5 reads a file without BOM as ANSI). Options (`aiModel`, `aiDevice`, `aiLanguage`, `aiGlossaries`) become
+  `transcribe.py` arguments (`CatavanAiSetup::transcribeArguments`, not used by `--pauses-only`). When the engine is
+  missing, the pre-edit asks to open the dialog. **Transcribe Again** renames `.words.json`, `.txt`, `.pauses.txt`,
+  `.cuts.json` to `*.old` (word IDs change, so the suggested cuts can't be kept), remembers the audio tracks of the old
+  transcript and enters the pre-edit, which transcribes.
+- Mark navigation in the pre-edit: ◀ Previous / Next ▶ in the purple bar call `TimelineController::goToPauseMark`,
+  which takes `CatavanPauses::timelineMarks()` (every mark of categories 90-94 mapped to the timeline, one per
+  `binId:source frame` key, sorted), steps from the selected mark (or from the playhead when none or several are
+  selected), selects it and seeks one second before its start. `catavan-agent cuts preview MEDIA [--marked]` prints
+  the sentences without the suggested cuts (or with them inside `[rN: …]`), for the agent to check the result.
+- Zoomed-out review: in the pre-edit `Clip.qml` creates the marks on every clip piece, however narrow (outside it a
+  piece narrower than 3 icons shows no marker), and draws them at least 6 px (retakes, category 94) or 2 px wide. The
+  second row of the purple bar is an overview of the whole timeline: a `Canvas` fed every 500 ms by
+  `TimelineController::pauseOverview()` (`[start, end, retake, selected]` per mark plus the duration; repainted only
+  when it changes; `timelineMarks()` reads each media's markers once, not once per piece). A click calls
+  `goToPauseMarkAt(frame)` (nearest mark within duration/200 frames, retakes first) and scrolls there;
+  ◀ Retake / Retake ▶ call `goToPauseMark(direction, true)`, which steps through category 94 only.
+- Marks as zones over every track: the pause markers stay range markers of the bin clips (source frames), but in the
+  pre-edit `Clip.qml` no longer draws them (its marker loader skips categories 90-94). `CatavanPauses::timelineMarks()`
+  maps every marker of every clip piece to the timeline and merges those that overlap, or touch with the same comment
+  (the pieces `setZone` writes share one), into one zone
+  (`TimelineMark::keys` lists its markers, "binId:source frame"; red if any is a suggested cut): the pieces of a mark
+  over cut clips, the same part marked on two media. `Timeline.qml` draws the zones (`pauseZones`, over the tracks
+  viewport, above the clips, from `pauseOverview()` = `[start, end, retake, selected, label, category]`), so a zone
+  covers every track: removing it cuts that part from all of them (`extractZones` on every active track). A click
+  selects a zone (`selectPauseZone`, all its keys; Ctrl toggles; the press is not accepted, so the timeline below
+  also moves the playhead), the × deletes it (`deletePauseZone`), Delete deletes
+  the selection, and an edge drag shows the new edges locally and calls `resizePauseZone(start, newStart, newEnd)` on
+  release. Edges snap (`pauseZones.snapFrame`: `suggestSnapPoint` = clip edges, guides, playhead; plus the edges of the
+  other zones; Shift disables it).
+- `CatavanPauses::setZone(oldKeys, start, end)` writes a zone back, as one undo step: it takes in every zone the range
+  overlaps, and a zone that only touches it through an edge that moved (all edges of a new zone; an edge left where it
+  was never joins the neighbour it touches, e.g. the halves of a split zone), removes their markers and the old ones, and sweeps the range: at each point the clip piece under
+  it with the best priority (media of the markers replaced, then audio tracks, then any) carries one range marker up to
+  its end (timeline to source frames, the inverse of `timelineMarks()`). The comment keeps the ids of every merged mark
+  (`r6+manual · retake · 3.1s`); `recordRejectedCuts` splits them on `+`. A user marker at the same source frame is
+  never overwritten (the marker starts one frame later). Tested by `vegaspausezonetest`.
+- Marks made by hand persist (document property `catavanManualMarks`: per bin clip, `[source start, source end,
+  comment]`): `saveManualMarks()` stores the markers whose comment ids include `manual` before the marks are cleared or
+  made again in the pre-edit (step change and calibration = `reapply`, `detectInTimeline`, `transcribeAgain`, leaving
+  the mode); `restoreManualMarks()` puts them back after every detection (`processNext`) and calibration, in both
+  steps; `forgetManualMarks()` drops them when the marked parts are removed or on Clear Pause Marks. The comment is
+  kept so the pieces of one zone merge again and the halves of a split zone stay apart.
+- Splitting (S = `splitClipsAtCursor`, Cut Clip, Cut All Clips and the razor, which call `cutClipUnderCursor`): in the
+  pre-edit they call `TimelineController::splitPauseZone(position)` = `CatavanPauses::splitZone`, which rewrites the
+  zone under the cursor as two zones (`removeZoneMarkers` + `writeZone` twice, one undo step) with different comments
+  (" (2)" is added to the label of the second when the lengths are equal), so they touch without merging. Dragging an
+  edge of one onto the other (`setZone`) joins them again.
+- Marks made by hand (for retakes the transcription missed): the checkable ✚ Mark Part button of the purple bar sets
+  `root.pauseMarkTool`, which shows `pauseMarkArea` (Timeline.qml) over the tracks; a left drag (snapped like the
+  edges) calls `TimelineController::addManualPauseMark(start, end)` on release (right click cancels the drag or leaves
+  the tool): `CatavanPauses::addManualMark` = `setZone` of a red zone `manual · marked by hand`, selected.
+- Before the zones, the marks were drawn per clip piece (`pauseMarkSpan`, `pauseSourceFrame`, `setPauseDragging`,
+  `root.pauseDragBin`, the floating `pauseUnmark` ×): that code is still there but no longer reached in the pre-edit.
+- Two steps (menu Sequence > AI Editing > Smart Pre-edit): `CatavanPauses::m_step` 1 marks only the pauses
+  (silence/breath/sound), 2 only the retakes (`<media>.cuts.json`), chosen by the tab bar of the panel. Cutting in
+  step 1 goes on with step 2 (`setStep(2)` + `setMode(true)`, marks made on what is left); leaving the pre-edit
+  returns to step 1. Before the cut of step 2, `recordRejectedCuts()` moves the cuts whose red mark is gone (matched
+  by the `rN` that starts the mark comment) to the `dismissed` list of the cuts file, for media whose red marks were
+  put on the timeline in that step; `retakes.update_auto` never suggests them again.
+- Scope (`CatavanPauses::Scope`, static, `scope()`/`setScope()`): the pre-edit works on a part of the timeline
+  [start, end) and one audio track, the voice. Entering (`setMode(true)`, Detect Pauses, Transcribe Again outside the
+  pre-edit) calls `chooseScope()`: the part is the In/Out zone (`zoneIn/zoneOut`, drawn blue), else the span of the selected clips,
+  else a message asks for one; a dialog then lists the audio tracks with clips in the part (tag, name, media) and
+  preselects the last track used or the one with the most audio there. `scopeBinIds()` gives the media of the voice
+  track in the part, and `m_voiceStreams` the audio stream each one plays (`AudioStreamIndexRole`, 1-based like
+  `transcribe.py --audio-track`, only for media with several streams): `processNext` transcribes that stream, and
+  sets aside (`.old`) a transcript made from another one. Detection sets `kdenlive:catavan_analyze` back to analyzed
+  on those media (the subtitles still skip media set to 0 by the old check-box list, removed from the panel, which now
+  shows the scope). `timelineMarks` only reads clips that reach the part, clamps the marks to it, and reads clips of
+  other tracks only where the voice track has no clip (another camera or the same media placed elsewhere would put
+  marks at other moments). `setZone`/`writeZone` clamp to the part and prefer the voice track (a piece of lower
+  priority stops where a better one starts). The same marker on the same media used twice gives two marks (merged
+  only when they overlap or touch). `markedZones()` is built from `timelineMarks()`, so the cut and the summary follow
+  the scope. Cutting in step 1 shrinks the part by the frames removed and keeps it for step 2 (`m_keepScope`, also
+  used by Transcribe Again); leaving the pre-edit clears it. `extractZones` still cuts every active track, so the
+  other cameras and video-only clips follow the cuts.
+- A transcript is used only while its `source.size` matches the media (`transcriptPath()`, cached per file state):
+  another file saved later under the same name is transcribed again instead of getting the old words. Before that,
+  `processNext()` moves the old transcript files (`.cuts.json` included) to `.old`, so the new transcript does not
+  inherit the agent's cuts and dismissed ranges of the old file (other word IDs).
+- Automatic subtitles (AI Editing > Automatic Subtitles; `src/pythoninterfaces/catavansubtitles.*`): the words of
+  `<media>.words.json` (source time) are placed on the timeline through the pieces of each media, as the pause marks
+  are (a word shows in the piece holding its middle; a media is placed by the track holding most of it; unchecked
+  media are skipped), and grouped by `CatavanSubtitles::groupWords` (split after a pause over 0.7 s, a sentence end,
+  the most characters (42; 18 in shorts), 6 s (3 s in shorts) or another media; 0.3 s of hold, never over the next
+  one). They
+  go to the subtitle track, layer 0, named `catavan:<bin>:<first>-<last>` (word ids), outside the undo history.
+  After each change of the timeline model (debounced 600 ms; skipped while the layout signature is unchanged) only
+  the `catavan:` subtitles are replaced, so subtitles made by hand stay. Kdenlive itself also cuts and moves
+  subtitles (a zone removed on all tracks, its undo): the next update puts them back in place. A corrected text is
+  kept per word in the project (bin clip property `kdenlive:catavan_corrections`, JSON word id -> text, "" hides the
+  word; same word count: word by word, else all on the first word). Only a subtitle still exactly where the last update put it counts as
+  corrected (the reference is the last update, or what an update would make right after opening). The choice is
+  kept in the project (document property `catavanAutoSubtitles`); `MainWindow::connectTimeline` calls
+  `timelineChanged()` to follow a project opened or a sequence switched.
+- Subtitle options (AI Editing > Subtitle Options…, `CatavanSubtitles::showOptions`), document properties of the
+  project: `catavanSubtitleFormat` (`shorts` or empty), `catavanSubtitleMaxChars` (empty: by the format),
+  `catavanSubtitleHighlight` (`1`). Shorts use the style `Catavan Shorts`, made once in the project (font
+  min(width, height)/10, bold, thick outline, MarginV height/5): edits in the style editor stay. The highlight of
+  the spoken word is in the event text as ASS override tags (`CatavanSubtitles::highlightedText`): each word
+  `{\1c<base>\t(on,on+1,\1c<yellow>)\t(off,off+1,\1c<base>)}` (ms from the subtitle start; off = start of the next
+  word), base = the primary colour of the style; each word resets to base because tags carry to the next words.
+  libass renders it in the monitor and the render; SubTitle.qml shows the text without `{...}`, and the harvest of
+  corrections compares texts without tags. The export to SRT (`SubtitleModel::saveSubtitleData`) drops the `{\...}` blocks.
+- Edit suggestions of an AI agent (`src/pythoninterfaces/catavansuggestions.*`, AI Editing > Place Agent
+  Suggestions): `catavan-agent suggest add PROJECT TYPE FIRST LAST --text … [--needs …] [--asset …]` writes
+  `transcripts/<project>.suggestions.json` next to the project (`{"version":1,"suggestions":[{id, type, media, first, last, text, needs?, asset?}]}`,
+  word IDs of the media transcript; written aside and renamed). `MainWindow::connectTimeline` calls
+  `CatavanSuggestions::timelineChanged()`, which moves a suggestions file of an older version (next to the project) into
+  `transcripts/` and watches the file, the `transcripts` folder and the project folder, where the agent makes that
+  folder with its first suggestion (QFileSystemWatcher; again after
+  Save As, through `KdenliveDoc::docModified`), and the timeline model (dataChanged/rows*/modelReset, 150 ms
+  debounce). `refresh()` computes for each suggestion the frames from the start of its first word to the end of its
+  last one where they fall on the timeline now (the pieces of the media on the track holding most of it, as the
+  subtitles) and draws it on a track of its group: images/videos/animations/layout and on-screen text on video
+  tracks, music/emotion and sound effects on audio tracks. A group's tracks carry the track property
+  `kdenlive:catavan_ai` = visual|text|music|sfx; overlapping zones of a group go on separate lanes (greedy by
+  start), one track per lane, overflow on the last. Tracks are made only for suggestions not yet in the document
+  property `catavanPlacedSuggestions` (File mode, 1.5 s after the file changes, 5 s after opening: an audio track
+  rebuilds the mixer, which crashed during window setup) or for all (menu): first an empty track of the right kind
+  (no clips, no compositions, renamed), else a new one (`requestTrackInsertion`, video on top, audio at the
+  bottom); one undo step. The zones are not in the project: `TimelineController::aiZones` (maps id, track, start,
+  end, color, label, text, tip), empty while hidden (`aiSuggestionsVisible`, toolbar action
+  `catavan_show_suggestions`, "AI" with an eye). `Track.qml` draws them over the clips like the pause marks; hover
+  shows the tip in the status bar; × calls `dismissAiSuggestion`, which moves the suggestion to the `dismissed`
+  list of the file (undo writes the file back). A click selects a zone (`selectAiSuggestion`, white border; not over
+  a clip: `hasClipAt` lets the click through) and `deleteSelectedClips` dismisses the selected one; any other
+  selection unselects it. While a clip is dragged or trimmed (`draginprogress` or a mouse button down) the refresh
+  waits. Save As copies the suggestions file to the new name. Cuts the agent suggested (`<media>.cuts.json`, read
+  through `cutsOf()`, which reads a file again only when its modification time changed; source `agent`, not touching a `dismissed` range) show as red zones (kind `cut`) over the track holding the media
+  until one is clicked (`reviewAiCuts` → `CatavanPauses::reviewRetakes`, step 2 of the smart pre-edit) or the
+  pre-edit is open; they are then kept in the document property `catavanSeenCuts` (`file|id|from-to`). Projects from before kept suggestions as range guides (category
+  80 + type index, comment = text · missing: needs · file: asset): those are removed once, not undoable
+  (document property `catavanSuggestionsOnTracks`). The categories stay for zones the user marks by hand;
+  `catavan-agent zones PROJECT` lists the range guides of the saved project
+  with the words said in them; `show` skips media with `kdenlive:catavan_analyze` = 0.
+- Guide for AI agents: `data/scripts/catavan-ai/AGENTS.md` (`{{AGENT}}` replaced by the command line of
+  `catavan_agent.py`). `catavan-agent guide` prints it, `catavan-agent init FOLDER [--force]` writes `AGENTS.md` and a
+  `CLAUDE.md` that imports it (`@AGENTS.md`: Claude Code reads only CLAUDE.md; every other agent reads AGENTS.md),
+  keeping files of the user that differ. The guide opens with the "start" pass ("inicie"): read the timeline,
+  mark retakes, suggest edits avoiding the suggested cuts, then report and ask what's next. Sequence > Pauses > Prepare
+  Folder for AI Agents runs `init` on the folder of the saved project (system `python3`, else the engine's Python).
+- Pause pre-edit in the app (patch `ai-pauses`, option `pauseTools`; `src/pythoninterfaces/catavanpauses.*`):
+  Sequence > Pauses and the timeline clip menu > Pauses. **Detect Pauses** works on the scope (see Scope below): for
+  each bin clip with audio on the voice track in the part it reads `<media>.words.json`, or runs
+  `transcribe.py` first (QProcess on `<aiDataDir>/envs/whisperx/bin/python`; exit code 2 = several audio tracks with
+  sound → `chooseAudioTrack()`: `--list-tracks` in `m_process`, asynchronous so the interface does not freeze while
+  it measures the tracks, then a QInputDialog). Each pause that passes the filters (`pauseMinDuration`,
+  `pauseMarkSilence/Breath/Sound`; defaults 0.3 s; `pauseMarginAfter` 0.08 s kept after the speech that ends at the
+  pause, `pauseMarginBefore` 0 s kept before the next speech; edges rounded to the nearest frame) becomes a range marker on the bin clip (source time) in category 90 silence, 91
+  breath, 92 sound, or 93 review when longer than `pauseMaxDuration`; `pauseMargin` (at most a third of the pause) is
+  kept on each side, except before the first word / after the last. Detecting again replaces the pause markers of
+  the clip; one undo step. The categories are added to the project's guide categories (`ensureCategories`).
+  When a project is opened its clip markers are read before its guide categories, and
+  `MarkerListModel::importFromJson` turns an unknown category into `type % 9`: pause markers came back as ordinary
+  markers of categories 0-3, and saving again lost them. The pause categories are registered in `pCore->markerTypes`
+  first (`CatavanPauses::registerCategories`).
+  `MarkerListModel` gets `friend class CatavanPauses` for the undoable `addRangeMarker`.
+- In `Clip.qml` markers of categories 90-93 cover the clip height (35 % opacity), keep the range resize handles, and
+  show a × on hover that deletes the marker ("keep this part"); clicks on their body go to the clip. They are shown
+  whenever their range meets the clip (source frames, speed applied), not only when they start inside it.
+  `TimelineController::deleteMarker` skips its bounds check when a marker exists at the position (a pause starting
+  before the clip in point).
+- The pause marks only exist during the pre-edit: entering it always runs a detection (the mode starts when it has
+  marked something), leaving it removes the pause markers of every timeline clip ("Clear pause marks" undo step), and
+  Remove Marked Pauses removes them in the same undo step as the cut (`extractZones` takes the undo/redo of changes
+  already done). `Clip.qml` does not load pause markers outside the mode, so markers saved in older projects stay
+  hidden until the next pre-edit replaces them. Remove Marked Pauses outside the mode starts the mode instead.
+- Pause pre-edit mode (`catavan_pause_mode`, not checkable: it enters the mode, or leaves it when triggered by Exit; the
+  pre-edit actions are in their own "AI Editing" action category, because those of "Current Selection" are disabled
+  while no clip is selected, as always in the pre-edit; entered after a detection that marked something): `TimelineController::setPauseMode`
+  sets `TimelineModel::setEditFrozen`, which makes `TrackModel::isLocked()` true for every track without touching
+  `kdenlive:locked_track`, so nothing about it is saved and every timeline operation (move, trim, razor, delete,
+  insert) is refused as on locked tracks; `setTrackLockedState` is ignored meanwhile. Markers have no lock check, so
+  the marks stay editable. QML: the drag proxy and the clip menu are disabled, clips keep their normal color, a click on
+  a pause marker selects it (`pauseSelection`, `"binId:frame"`; Shift/Ctrl toggles) and moves the playhead to it, and a
+  bar at the bottom of the timeline offers Remove Marked Pauses and Exit. `deleteSelectedClips` (Delete) removes the
+  selected pause markers instead (`CatavanPauses::removeMarks`, one undo step). Mute/hide (`hideTrack`) works without
+  undo entries during the mode and the hide states saved when it started come back when it ends.
+- Calibration panel (`CatavanPauses::buildPanel`, a `Qt::Tool` QDialog shown while the mode is on, closing it leaves
+  the mode): margin after the speech and before the next speech (slider + spin box, 0-0.5 s), silence below the voice
+  (`pauseSilenceDb`, 10-40 dB), shortest pause, review limit and the kinds to mark. A change is saved in the settings
+  and, 350 ms later: if a transcript's pauses were found with another `silence_db` (`pausesOutdated`), the clips go
+  through `processNext()`, which runs `transcribe.py --pauses-only --silence-db` (about a second each) and marks them
+  again; otherwise the pause markers of every timeline bin clip with a transcript are replaced (`applyMarkers(binId, undo, redo)`, one "Calibrate pauses" undo step), so marks edited by hand are redone.
+  A summary (marks, seconds to remove, from `markedZones`, the same zones the cut uses) refreshes every 700 ms;
+  Remove Marked Pauses and Exit Pre-edit buttons.
+- Range marker resize preview (`Clip.qml`): the edge handles no longer change the dragged delegate only; they set
+  `TimelineController::markerPreview` (`[binId, frame, newFrame, newDuration]`), and every marker delegate of the same
+  bin clip at that frame draws `shownPosition/shownDuration` from it, so the video and audio clips follow the drag
+  live. The model is changed once on release (`resizeMarker`, whose clip-bounds check is skipped when the marker
+  exists, as for `deleteMarker`). The preview values are copied before `clearMarkerPreview`: a QVariantList property
+  read in QML is a live reference in Qt 6, not a copy, so reading it after clearing gives an empty list.
+- **Remove Marked Pauses** leaves the pre-edit mode first (the cut needs the user's own locks), then takes the zones
+  of `timelineMarks()` (inside the scope), which maps the markers to
+  timeline frames as `Clip.qml` draws them (`pos + round(src / speed) - in`, clamped to the clip), merges the zones and
+  calls `TimelineController::extractZones` (new): `extractZoneWithUndo` from the first zone to the last (each one moved
+  back by the frames already removed, so a cut only ripples the rest of the clip), on every
+  track that receives timeline operations (locked tracks, e.g. music, are left alone), guides removed/moved as in
+  `extractZone`, one undo step. The zones are cut in steps of about 150 ms with `QTimer::singleShot(0)` in between, so
+  the timeline redraws; a window-modal `QProgressDialog` shows part N of M, its timecode and the seconds removed, and
+  the playhead follows. Each zone gets its own undo/redo pair, joined into one undo step at the end: chaining them
+  (`UPDATE_UNDO_REDO`) copies the whole chain at every clip move. With both changes 130 cuts take 0.6 s in the model
+  instead of 17 s (and the order last-to-first alone made every cut ripple all the earlier pieces). Stop keeps what
+  was cut (one undo step); `extractZones` returns at once and calls
+  `finished(done, stopped)`. Cutting everything in one call froze the window for minutes. Test:
+  `tests/vegaspausecuttest.cpp` (it disconnects the model from the controller: without a main window, the selection
+  change asks `pCore->activeTool()` of a null window). Groups whose members are all on those tracks stay grouped. Review markers (pauses
+  longer than `pauseMaxDuration`) are cut too: their color only asks for a look first. The markers stay on the bin clip; the cut parts are simply no longer on the timeline.
+- AI data folder: setting `aiDataDir` (empty = `<AppLocalData>/ai`). `tools/run-dev.sh` links `data/scripts` into the
+  dev data folder so `QStandardPaths` finds `scripts/catavan-ai/transcribe.py`. `transcribe.py` sets
+  `sys.dont_write_bytecode` (no `__pycache__` in the source tree).
+- `catavan_agent.py show PROJECT` maps every clip of the audio tracks back to source time (timewarp: entry frames ×
+  `warp_speed`) and prints the words whose midpoint falls inside each clip, in timeline order.
 
 ## Structure
 
@@ -794,6 +1331,10 @@ Build options of `build.sh`:
   (`kdenlivetranscodingrc`, `encodingprofiles.rc`, `profiles.xml`...) are missing from `<datadir>/catavan`: the
   transcoding dialog had no profile and the task stopped with "INVALID TRANSCODING PROFILE". The script links them from
   `data/` into `<build>/devdata/catavan` and puts that folder first in `XDG_DATA_DIRS`.
+  Effects, transitions, generators, titles and lumas are flattened from several source folders at install time; the
+  script runs just their `cmake_install.cmake` into `<build>/devprefix` (also in `XDG_DATA_DIRS`). Without them, a
+  clip's fade handle crashed (`fade_to_black` unknown, `std::out_of_range`); `EffectStackModel::doAppendEffect` now
+  refuses an effect missing from the repository with a message.
 - Interface without a screen: Qt has a `vnc` platform plugin (`catavan -platform vnc:size=1920x1080:port=5977`); a
   minimal RFB client in Python (RFB 3.3, no password) can click, type and capture the screen. Close the instance at
   the end: a forgotten instance keeps the port and later captures show it.

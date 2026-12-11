@@ -1,5 +1,5 @@
 # Catavan: while dragging a clip edge, the Project Monitor shows the edge frame instead of the video (audio goes
-# on). Option trimEdgePreview; kcfg, ui and timelinecontroller.cpp also carry wsola changes.
+# on); while moving a clip with the playback paused, the frame of the clip passing the playhead. Option trimEdgePreview; kcfg, ui and timelinecontroller.cpp also carry wsola changes.
 kdenlive-26.08.2/src/kdenlivesettings.kcfg
 kdenlive-26.08.2/src/ui/configtimeline_ui.ui
 kdenlive-26.08.2/src/monitor/videowidget.h
@@ -9,3 +9,5 @@ kdenlive-26.08.2/src/monitor/monitor.cpp
 kdenlive-26.08.2/src/timeline2/view/timelinecontroller.h
 kdenlive-26.08.2/src/timeline2/view/timelinecontroller.cpp
 kdenlive-26.08.2/src/timeline2/view/qml/Clip.qml
+kdenlive-26.08.2/src/timeline2/view/qml/Timeline.qml
+kdenlive-26.08.2/po/pt_BR/kdenlive.po

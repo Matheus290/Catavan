@@ -1,0 +1,4 @@
+# Catavan: adding an effect whose XML is not installed (e.g. fade_to_black from a clip's fade handle) shows a message
+# instead of crashing with std::out_of_range.
+kdenlive-26.08.2/src/effects/effectstack/model/effectstackmodel.cpp
+kdenlive-26.08.2/po/pt_BR/kdenlive.po
