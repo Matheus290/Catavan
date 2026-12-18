@@ -1,0 +1,900 @@
+--- a/kdenlive-26.08.2/src/statusbarmessagelabel.cpp
++++ b/kdenlive-26.08.2/src/statusbarmessagelabel.cpp
+@@ -159,9 +159,13 @@
+     if (type == OperationCompletedMessage) {
+         m_progress->setVisible(false);
+     }
++    // Catavan: no notifications on Windows. The KNotifications of MSYS2 has no backend there (no D-Bus, no SnoreToast),
++    // and KNotificationManager::notify() then calls a null plugin: every event with an action crashed (render, save).
++#ifndef Q_OS_WIN
+     if (item.type == MltError) {
+         KNotification::event(QStringLiteral("ErrorMessage"), item.text);
+     }
++#endif
+ 
+     m_queueSemaphore.acquire();
+     if (!m_messageQueue.contains(item)) {
+--- a/kdenlive-26.08.2/src/main.cpp
++++ b/kdenlive-26.08.2/src/main.cpp
+@@ -47,6 +47,7 @@
+ #include <QCommandLineOption>
+ #include <QCommandLineParser>
+ #include <QDir>
++#include <QFileInfo>
+ #include <QIcon>
+ #include <QJsonArray>
+ #include <QJsonDocument>
+@@ -119,7 +120,7 @@
+ {
+     // Delete config file
+     KSharedConfigPtr config = KSharedConfig::openConfig();
+-    if (config->name().contains(QLatin1String("kdenlive"))) {
++    if (config->name().contains(QLatin1String("catavan"))) {
+         // Make sure we delete our config file
+         QFile f(QStandardPaths::locate(QStandardPaths::GenericConfigLocation, config->name(), QStandardPaths::LocateFile));
+         if (f.exists()) {
+@@ -129,7 +130,7 @@
+     }
+ 
+     // Delete xml ui rc file
+-    const QString configFile = QStandardPaths::locate(QStandardPaths::GenericDataLocation, QStringLiteral("kxmlgui5/kdenlive/kdenliveui.rc"));
++    const QString configFile = QStandardPaths::locate(QStandardPaths::GenericDataLocation, QStringLiteral("kxmlgui5/catavan/catavanui.rc"));
+ 
+     if (configFile.isEmpty()) {
+         return;
+@@ -148,7 +149,7 @@
+         if (!shortcuts.isNull()) {
+             qDebug() << "==== FOUND CUSTOM SHORTCUTS!!!";
+             // Copy the original settings and append custom shortcuts
+-            QFile f2(QStringLiteral(":/kxmlgui5/kdenlive/kdenliveui.rc"));
++            QFile f2(QStringLiteral(":/kxmlgui5/catavan/catavanui.rc"));
+             if (f2.exists() && f2.open(QIODevice::ReadOnly)) {
+                 QDomDocument doc2;
+                 doc2.setContent(&f2);
+@@ -243,6 +244,18 @@
+     // TODO: is it a good option ?
+     QCoreApplication::setAttribute(Qt::AA_ShareOpenGLContexts, true);
+ 
++#if defined(Q_OS_WIN)
++    // Catavan: in the Windows package Qt finds its plugins through bin/qt.conf, which is only read once the application
++    // exists. initTheme() looks for the KDE icon engine (kiconthemes6) before that; without it the Breeze icons keep
++    // their dark color on a dark color scheme.
++    wchar_t exePath[MAX_PATH];
++    if (GetModuleFileNameW(nullptr, exePath, MAX_PATH) > 0) {
++        const QString pluginPath = QFileInfo(QString::fromWCharArray(exePath)).absolutePath() + QStringLiteral("/../lib/plugins");
++        if (QFileInfo::exists(pluginPath)) {
++            QCoreApplication::addLibraryPath(QDir::cleanPath(pluginPath));
++        }
++    }
++#endif
+     // trigger initialisation of proper icon theme
+     KIconTheme::initTheme();
+ 
+@@ -276,50 +289,61 @@
+         break;
+     }
+     if (!packageName.isEmpty()) {
+-        KConfig::setMainConfigName(QStringLiteral("kdenlive-%1rc").arg(packageName));
++        // Catavan: own name, apart from the Kdenlive AppImage/Flatpak (kdenlive-appimagerc)
++        KConfig::setMainConfigName(QStringLiteral("catavan-%1rc").arg(packageName));
+     }
+ 
+-    KLocalizedString::setApplicationDomain("kdenlive");
++    KLocalizedString::setApplicationDomain("catavan");
+ 
+     // Create KAboutData
+-    QString otherText = i18n("Please report bugs to <a href=\"%1\">%2</a>", QStringLiteral("https://bugs.kde.org/enter_bug.cgi?product=kdenlive"),
+-                             QStringLiteral("https://bugs.kde.org/"));
+-
+-    KAboutData aboutData(QByteArray("kdenlive"), i18n("Kdenlive"), KDENLIVE_VERSION, i18n("An open source video editor."), KAboutLicense::GPL_V3,
+-                         i18n("Copyright © 2007–2025 Kdenlive authors"), otherText, QStringLiteral("https://kdenlive.org"));
++    // Catavan: unofficial fork, its bugs must not go to the Kdenlive bug tracker. Projects keep recording the Kdenlive
++    // base version (KDENLIVE_VERSION); the application version is the Catavan one.
++    QString otherText = i18n("Catavan %1 is an unofficial fork of Kdenlive %2 and is not affiliated with KDE. Please do not report Catavan bugs to KDE.",
++                             QStringLiteral(CATAVAN_VERSION), QStringLiteral(KDENLIVE_VERSION));
++    otherText += QStringLiteral("<br /><br />") + i18n("Source code: <a href=\"%1\">%1</a>", QStringLiteral(CATAVAN_REPOSITORY));
++
++    KAboutData aboutData(QByteArray("catavan"), i18n("Catavan"), QStringLiteral(CATAVAN_VERSION), i18n("An open source video editor based on Kdenlive."),
++                         KAboutLicense::GPL_V3, i18n("Copyright © 2007–2026 Kdenlive authors\nCatavan changes © 2026 Matheus Salvalagio"), otherText,
++                         QStringLiteral(CATAVAN_REPOSITORY));
++    // Catavan developer
++    aboutData.addAuthor(i18n("Matheus Salvalagio"), i18n("Catavan: creator and developer"));
+     // main developers (alphabetical)
+-    aboutData.addAuthor(i18n("Jean-Baptiste Mardelle"), i18n("Core team member, main developer and maintainer, MLT, and KDE SC 4 / KF5 port"), QStringLiteral("jb@kdenlive.org"));
++    aboutData.addAuthor(i18n("Jean-Baptiste Mardelle"), i18n("Kdenlive: %1", i18n("Core team member, main developer and maintainer, MLT, and KDE SC 4 / KF5 port")), QStringLiteral("jb@kdenlive.org"));
+     // active developers with major involvement
+-    aboutData.addAuthor(i18n("Julius Künzel"), i18n("Core team member, feature development, packaging, bug fixing"), QStringLiteral("julius.kuenzel@kde.org"));
+-    aboutData.addAuthor(i18n("Vincent Pinon"), i18n("KF5 port, Windows cross-build, packaging, bug fixing"), QStringLiteral("vpinon@kde.org"));
++    aboutData.addAuthor(i18n("Julius Künzel"), i18n("Kdenlive: %1", i18n("Core team member, feature development, packaging, bug fixing")), QStringLiteral("julius.kuenzel@kde.org"));
++    aboutData.addAuthor(i18n("Vincent Pinon"), i18n("Kdenlive: %1", i18n("KF5 port, Windows cross-build, packaging, bug fixing")), QStringLiteral("vpinon@kde.org"));
+     // other active developers (alphabetical)
+-     aboutData.addAuthor(i18n("Eric Jiang"), i18n("Bug fixing and test improvements"), QStringLiteral("erjiang@alumni.iu.edu"));
++     aboutData.addAuthor(i18n("Eric Jiang"), i18n("Kdenlive: %1", i18n("Bug fixing and test improvements")), QStringLiteral("erjiang@alumni.iu.edu"));
+     // non active developers with major improvement (alphabetical)
+-    aboutData.addAuthor(i18n("Simon A. Eugster"), i18n("Color scopes, decimal separator issue, bug fixing"), QStringLiteral("simon.eu@gmail.com"));
+-    aboutData.addAuthor(i18n("Jason Wood"), i18n("Original KDE 3 version author (not active anymore)"), QStringLiteral("jasonwood@blueyonder.co.uk"));
++    aboutData.addAuthor(i18n("Simon A. Eugster"), i18n("Kdenlive: %1", i18n("Color scopes, decimal separator issue, bug fixing")), QStringLiteral("simon.eu@gmail.com"));
++    aboutData.addAuthor(i18n("Jason Wood"), i18n("Kdenlive: %1", i18n("Original KDE 3 version author (not active anymore)")), QStringLiteral("jasonwood@blueyonder.co.uk"));
+     // non developers (alphabetical)
+-    aboutData.addCredit(i18n("Farid Abdelnour"), i18n("Logo, promotion, testing"));
+-    aboutData.addCredit(i18n("balooii"),  i18n("Monitor, scopes, and timeline QOL improvements"));
+-    aboutData.addCredit(i18n("Nicolas Carion"), i18n("Code re-architecture & timeline rewrite (2019)"));
+-    aboutData.addCredit(i18n("Dan Dennedy"), i18n("MLT maintainer, Bug fixing, etc."));
+-    aboutData.addCredit(i18n("Darby Johnston"), i18n("OTIO rewrite"));
+-    aboutData.addCredit(i18n("Bernd Jordan"), i18n("Core team member, documentation, effect UI and testing, community support"));
+-    aboutData.addCredit(i18n("Eugen Mohr"), i18n("Core team member, documentation maintainer, bug triaging, testing"));
+-    aboutData.addCredit(i18n("Nara Oliveira"), i18n("Logo"));
+-    aboutData.addCredit(i18n("Bruno Santos"), i18n("Testing"));
+-    aboutData.addCredit(i18n("Massimo Stella"), i18n("Core team member, expert advice, testing"));
++    aboutData.addCredit(i18n("Farid Abdelnour"), i18n("Kdenlive: %1", i18n("Logo, promotion, testing")));
++    aboutData.addCredit(i18n("balooii"),  i18n("Kdenlive: %1", i18n("Monitor, scopes, and timeline QOL improvements")));
++    aboutData.addCredit(i18n("Nicolas Carion"), i18n("Kdenlive: %1", i18n("Code re-architecture & timeline rewrite (2019)")));
++    aboutData.addCredit(i18n("Dan Dennedy"), i18n("Kdenlive: %1", i18n("MLT maintainer, Bug fixing, etc.")));
++    aboutData.addCredit(i18n("Darby Johnston"), i18n("Kdenlive: %1", i18n("OTIO rewrite")));
++    aboutData.addCredit(i18n("Bernd Jordan"), i18n("Kdenlive: %1", i18n("Core team member, documentation, effect UI and testing, community support")));
++    aboutData.addCredit(i18n("Eugen Mohr"), i18n("Kdenlive: %1", i18n("Core team member, documentation maintainer, bug triaging, testing")));
++    aboutData.addCredit(i18n("Nara Oliveira"), i18n("Kdenlive: %1", i18n("Logo")));
++    aboutData.addCredit(i18n("Bruno Santos"), i18n("Kdenlive: %1", i18n("Testing")));
++    aboutData.addCredit(i18n("Massimo Stella"), i18n("Kdenlive: %1", i18n("Core team member, expert advice, testing")));
+ 
+     aboutData.setTranslator(i18n("NAME OF TRANSLATORS"), i18n("EMAIL OF TRANSLATORS"));
+-    aboutData.setOrganizationDomain(QByteArray("kde.org"));
+-
+-    aboutData.addComponent(aboutData.displayName(), QString(), KDENLIVE_FULL_VERSION_STRING, aboutData.homepage());
++    aboutData.setOrganizationDomain(QByteArray("hexoby.com"));
++    // Catavan: without a bug address, KDE uses bugs.kde.org (Report Bug, crash dialog)
++    aboutData.setBugAddress(QByteArrayLiteral(CATAVAN_REPOSITORY "/issues"));
++
++    // Catavan: KDENLIVE_FULL_VERSION_STRING is empty outside a Kdenlive git checkout
++    aboutData.addComponent(i18n("Kdenlive"), i18n("The video editor Catavan is based on, by the Kdenlive authors and KDE."), QStringLiteral(KDENLIVE_VERSION),
++                           QStringLiteral("https://kdenlive.org"), KAboutLicense::GPL_V3);
+ 
+     aboutData.addComponent(i18n("MLT"), i18n("Open source multimedia framework."), mlt_version_get_string(),
+                            QStringLiteral("https://mltframework.org") /*, KAboutLicense::LGPL_V2_1*/);
+     aboutData.addComponent(i18n("FFmpeg"), i18n("A complete, cross-platform solution to record, convert and stream audio and video."), QString(),
+                            QStringLiteral("https://ffmpeg.org"));
+ 
+-    aboutData.setDesktopFileName(QStringLiteral("org.kde.kdenlive"));
++    aboutData.setDesktopFileName(QStringLiteral(CATAVAN_APP_ID));
+ 
+     // Set application data
+     KAboutData::setApplicationData(aboutData);
+@@ -347,7 +371,7 @@
+     QCommandLineOption renderOption(QStringLiteral("render"), i18n("Directly render the project and exit."));
+     parser.addOption(renderOption);
+ 
+-    QCommandLineOption presetOption(QStringLiteral("render-preset"), i18n("Kdenlive render preset name (MP4-H264/AAC will be used if none given)."),
++    QCommandLineOption presetOption(QStringLiteral("render-preset"), i18n("Catavan render preset name (MP4-H264/AAC will be used if none given)."),
+                                     QStringLiteral("renderPreset"), QString());
+     parser.addOption(presetOption);
+ 
+@@ -510,7 +534,11 @@
+                     exitCode = EXIT_FAILURE;
+                     break;
+                 } else {
++                    // Catavan: no notifications on Windows. The KNotifications of MSYS2 has no backend there (no D-Bus, no SnoreToast),
++                    // and KNotificationManager::notify() then calls a null plugin: every event with an action crashed (render, save).
++#ifndef Q_OS_WIN
+                     KNotification::event(QStringLiteral("RenderStarted"), i18n("Rendering %1 started", job.outputPath), QPixmap());
++#endif
+                 }
+             }
+         }
+--- a/kdenlive-26.08.2/src/project/projectmanager.cpp
++++ b/kdenlive-26.08.2/src/project/projectmanager.cpp
+@@ -546,7 +546,11 @@
+     }
+     m_project->updateWorkFilesAfterSave();
+     if (!m_project->saveSceneList(outputFileName, scene, saveOverExistingFile)) {
++        // Catavan: no notifications on Windows. The KNotifications of MSYS2 has no backend there (no D-Bus, no SnoreToast),
++        // and KNotificationManager::notify() then calls a null plugin: every event with an action crashed (render, save).
++#ifndef Q_OS_WIN
+         KNotification::event(QStringLiteral("ErrorMessage"), i18n("Saving project file <br><b>%1</B> failed", outputFileName), QPixmap());
++#endif
+         return false;
+     }
+     QUrl url = QUrl::fromLocalFile(outputFileName);
+@@ -580,7 +584,11 @@
+         pCore->window()->setWindowTitle(m_project->description());
+         m_project->setModified(false);
+     }
++    // Catavan: no notifications on Windows. The KNotifications of MSYS2 has no backend there (no D-Bus, no SnoreToast),
++    // and KNotificationManager::notify() then calls a null plugin: every event with an action crashed (render, save).
++#ifndef Q_OS_WIN
+     KNotification::event(QStringLiteral("SaveSuccess"), i18n("Saving successful"), QPixmap());
++#endif
+ 
+     m_recentFilesAction->addUrl(url);
+     // remember folder for next project opening
+@@ -2054,8 +2062,9 @@
+     m_project->setSequenceProperty(uuid, QStringLiteral("documentuuid"), m_project->uuid().toString());
+     m_project->setSequenceProperty(uuid, QStringLiteral("zoom"), 8);
+     m_project->setSequenceProperty(uuid, QStringLiteral("verticalzoom"), 1);
++    // Catavan: no zone at first (it is drawn over the tracks; a zone nobody set would be a blue block at the start)
+     m_project->setSequenceProperty(uuid, QStringLiteral("zonein"), 0);
+-    m_project->setSequenceProperty(uuid, QStringLiteral("zoneout"), 75);
++    m_project->setSequenceProperty(uuid, QStringLiteral("zoneout"), 0);
+     m_project->setSequenceProperty(uuid, QStringLiteral("tracks"), tracks.first + tracks.second);
+     m_project->setSequenceProperty(uuid, QStringLiteral("hasAudio"), tracks.first > 0 ? 1 : 0);
+     m_project->setSequenceProperty(uuid, QStringLiteral("hasVideo"), tracks.second > 0 ? 1 : 0);
+@@ -2566,7 +2575,7 @@
+ 
+ void ProjectManager::clearLockFile()
+ {
+-    QFile lockFile(QDir::temp().absoluteFilePath(QStringLiteral("kdenlivelock")));
++    QFile lockFile(QDir::temp().absoluteFilePath(QStringLiteral("catavanlock")));
+     if (lockFile.exists()) {
+         lockFile.remove();
+     }
+--- a/kdenlive-26.08.2/src/dialogs/renderwidget.cpp
++++ b/kdenlive-26.08.2/src/dialogs/renderwidget.cpp
+@@ -524,7 +524,7 @@
+         }
+     }
+     if (KdenliveSettings::kdenliverendererpath().isEmpty()) {
+-        KMessageBox::error(this, i18n("Could not find the kdenlive_render application, something is wrong with your installation. Rendering will not work"));
++        KMessageBox::error(this, i18n("Could not find the catavan_render application, something is wrong with your installation. Rendering will not work"));
+     }
+ 
+ #ifndef NODBUS
+@@ -1203,7 +1203,11 @@
+         item->setStatus(FAILEDJOB);
+     } else {
+ 
++        // Catavan: no notifications on Windows. The KNotifications of MSYS2 has no backend there (no D-Bus, no SnoreToast),
++        // and KNotificationManager::notify() then calls a null plugin: every event with an action crashed (render, save).
++#ifndef Q_OS_WIN
+         KNotification::event(QStringLiteral("RenderStarted"), i18n("Rendering %1 started", item->text(1)), QPixmap());
++#endif
+     }
+ }
+ 
+@@ -1742,9 +1746,13 @@
+                 return;
+             }
+             m_lowMemStatus = veryLow ? VeryLowMemory : LowMemory;
++            // Catavan: no notifications on Windows. The KNotifications of MSYS2 has no backend there (no D-Bus, no SnoreToast),
++            // and KNotificationManager::notify() then calls a null plugin: every event with an action crashed (render, save).
++#ifndef Q_OS_WIN
+             KNotification *notify = new KNotification(QStringLiteral("ErrorMessage"));
+             notify->setText(errorMessage);
+             notify->sendEvent();
++#endif
+             // Increase the memory check frequency
+             m_memCheckTimer.setInterval(5000);
+         } else if (m_lowMemStatus != NoWarning) {
+@@ -1813,6 +1821,9 @@
+         m_shareMenu->model()->setPluginType(QStringLiteral("Export"));
+         m_shareMenu->reload();
+ 
++        // Catavan: no notifications on Windows. The KNotifications of MSYS2 has no backend there (no D-Bus, no SnoreToast),
++        // and KNotificationManager::notify() then calls a null plugin: every event with an action crashed (render, save).
++#ifndef Q_OS_WIN
+         KNotification *notify = new KNotification(QStringLiteral("RenderFinished"));
+         QString notif;
+         if (!firstPassRendering) {
+@@ -1823,6 +1834,7 @@
+         }
+         notify->setText(notif);
+         notify->sendEvent();
++#endif
+         const QUrl url = QUrl::fromLocalFile(item->data(1, Qt::DisplayRole).toString());
+         bool exists = QFile(url.toLocalFile()).exists();
+         if (exists && !firstPassRendering) {
+--- a/kdenlive-26.08.2/src/dialogs/speechdialog.cpp
++++ b/kdenlive-26.08.2/src/dialogs/speechdialog.cpp
+@@ -445,14 +445,22 @@
+         speech_info->setMessageType(KMessageWidget::Warning);
+         speech_info->setText(i18n("Speech recognition failed:\n%1", m_speechJob->readAllStandardError()));
+         speech_info->animatedShow();
++        // Catavan: no notifications on Windows. The KNotifications of MSYS2 has no backend there (no D-Bus, no SnoreToast),
++        // and KNotificationManager::notify() then calls a null plugin: every event with an action crashed (render, save).
++#ifndef Q_OS_WIN
+         KNotification::event(QStringLiteral("SpeechRecognitionFinished"), i18n("Speech recognition failed"), QPixmap());
++#endif
+         return;
+     }
+ 
+     m_timeline->getSubtitleModel()->importSubtitle(m_tmpSrtPath, m_zone.x(), true);
+     speech_info->setMessageType(KMessageWidget::Positive);
+     speech_info->setText(i18n("Subtitles imported"));
++    // Catavan: no notifications on Windows. The KNotifications of MSYS2 has no backend there (no D-Bus, no SnoreToast),
++    // and KNotificationManager::notify() then calls a null plugin: every event with an action crashed (render, save).
++#ifndef Q_OS_WIN
+     KNotification::event(QStringLiteral("SpeechRecognitionFinished"), i18n("Speech recognition finished, subtitles imported"), QPixmap());
++#endif
+     QFile::remove(m_tmpSrtPath);
+     frame_progress->setVisible(false);
+ }
+--- a/kdenlive-26.08.2/src/mainwindow.cpp
++++ b/kdenlive-26.08.2/src/mainwindow.cpp
+@@ -54,17 +54,23 @@
+ #include "mltcontroller/clipcontroller.h"
+ #include "monitor/monitor.h"
+ #include "monitor/monitormanager.h"
++#include "monitor/monitorproxy.h"
+ #include "monitor/scopes/audiographspectrum.h"
+ #include "onlineresources/resourcewidget.hpp"
+ #include "profiles/profilemodel.hpp"
+ #include "profiles/profilerepository.hpp"
+ #include "project/cliptranscode.h"
++#include "pythoninterfaces/catavanaisetup.h"
++#include "pythoninterfaces/catavanpauses.h"
++#include "pythoninterfaces/catavansubtitles.h"
++#include "pythoninterfaces/catavansuggestions.h"
+ #include "project/dialogs/archivewidget.h"
+ #include "project/dialogs/guideslist.h"
+ #include "project/dialogs/projectsettings.h"
+ #include "project/dialogs/temporarydata.h"
+ #include "project/projectmanager.h"
+ #include "scopes/scopemanager.h"
++#include "timeline2/model/timelinefunctions.hpp"
+ #include "timeline2/view/timelinecontroller.h"
+ #include "timeline2/view/timelinetabs.hpp"
+ #include "timeline2/view/timelinewidget.h"
+@@ -112,6 +118,9 @@
+ #include <QDesktopServices>
+ #include <QDialogButtonBox>
+ #include <QFileDialog>
++#include <QCheckBox>
++#include <QHBoxLayout>
++#include <QLabel>
+ #include <QMenu>
+ #include <QMenuBar>
+ #include <QProxyStyle>
+@@ -120,6 +129,7 @@
+ #include <QStandardPaths>
+ #include <QStatusBar>
+ #include <QStyleFactory>
++#include <QToolButton>
+ #include <QUndoGroup>
+ #include <QVBoxLayout>
+ #include <QtConcurrent/QtConcurrentRun>
+@@ -237,6 +247,8 @@
+     connect(m_clipMonitor, &Monitor::passKeyPress, this, &MainWindow::triggerKey);
+ 
+     m_projectMonitor = new Monitor(Kdenlive::ProjectMonitor, pCore->monitorManager(), this);
++    connectSpeedSlider(m_clipMonitor);
++    connectSpeedSlider(m_projectMonitor);
+     connect(m_projectMonitor, &Monitor::passKeyPress, this, &MainWindow::triggerKey);
+     connect(m_projectMonitor, &Monitor::addMarker, this, &MainWindow::slotAddMarkerGuideQuickly);
+     connect(m_projectMonitor, &Monitor::addMarker, this, &MainWindow::slotAddMarkerWithCategory);
+@@ -649,6 +661,16 @@
+     m_timelineToolBar->setProperty("otherToolbar", true);
+     timelinePreview->setToolButtonStyle(m_timelineToolBar->toolButtonStyle());
+     connect(m_timelineToolBar, &QToolBar::toolButtonStyleChanged, timelinePreview, &ProgressButton::setToolButtonStyle);
++    // Catavan: the eye of the AI suggestions shows its "AI" text beside the icon
++    if (QAction *aiEye = actionCollection()->action(QStringLiteral("catavan_show_suggestions"))) {
++        auto aiEyeStyle = [this, aiEye]() {
++            if (auto *button = qobject_cast<QToolButton *>(m_timelineToolBar->widgetForAction(aiEye))) {
++                button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
++            }
++        };
++        aiEyeStyle();
++        connect(m_timelineToolBar, &QToolBar::toolButtonStyleChanged, this, aiEyeStyle, Qt::QueuedConnection);
++    }
+ 
+     timelineRender->setToolButtonStyle(toolBar()->toolButtonStyle());
+     /*ScriptingPart* sp = new ScriptingPart(this, QStringList());
+@@ -1006,6 +1028,17 @@
+         QAction *whatsThis = actionCollection()->action(KStandardAction::name(KStandardAction::WhatsThis));
+         helpMenu->insertAction(whatsThis, officialHelp);
+     }
++    // Catavan: the KDE donate action opens kde.org/donate?app=catavan, which does not exist. Donate to Kdenlive instead.
++    if (QAction *donate = actionCollection()->action(KStandardAction::name(KStandardAction::Donate))) {
++        donate->setText(i18n("Donate to Kdenlive…"));
++        disconnect(donate, &QAction::triggered, nullptr, nullptr);
++        connect(donate, &QAction::triggered, this, [] { QDesktopServices::openUrl(QUrl(QStringLiteral("https://kdenlive.org/fund/"))); });
++    }
++    // Catavan: Report Bug opens the Catavan issues instead of the KDE bug report dialog
++    if (QAction *reportBug = actionCollection()->action(KStandardAction::name(KStandardAction::ReportBug))) {
++        disconnect(reportBug, &QAction::triggered, nullptr, nullptr);
++        connect(reportBug, &QAction::triggered, this, [] { QDesktopServices::openUrl(QUrl(QStringLiteral(CATAVAN_REPOSITORY "/issues"))); });
++    }
+ 
+     // rebuild timeline clip menu
+     m_timelineTabs->buildClipMenu();
+@@ -1308,6 +1341,8 @@
+     clipTypeGroup->addAction(splitView);
+     clipTypeGroup->addAction(splitView2);
+     connect(clipTypeGroup, &QActionGroup::triggered, this, &MainWindow::slotUpdateTimelineView);
++    // Catavan: with the free track layout the tracks keep their real order, these view modes do not apply
++    clipTypeGroup->setEnabled(!KdenliveSettings::freeTrackLayout());
+ 
+     // Create audio waveform zoom actions
+     m_audioZoomIn = new QAction(QIcon::fromTheme(QStringLiteral("zoom-in")), i18n("Zoom In Audio Waveforms"), this);
+@@ -1415,7 +1450,10 @@
+     QAction *sameTrack = new QAction(QIcon::fromTheme(QStringLiteral("composite-track-preview")), i18n("Mix Clips"), this);
+     sameTrack->setWhatsThis(
+         xi18nc("@info:whatsthis", "Creates a same-track transition between the selected clip and the adjacent one closest to the playhead."));
+-    addAction(QStringLiteral("mix_clip"), sameTrack, Qt::Key_U);
++    // Catavan: overlapping clips makes the crossfades (overlapCrossfade); Mix Clips is hidden and U ungroups
++    const bool noMixClips = KdenliveSettings::removeMixClips();
++    addAction(QStringLiteral("mix_clip"), sameTrack, noMixClips ? QKeySequence() : QKeySequence(Qt::Key_U));
++    sameTrack->setVisible(!noMixClips);
+     connect(sameTrack, &QAction::triggered, this, [this]() { getCurrentTimeline()->controller()->mixClip(); });
+ 
+     // toolbar->setToolButtonStyle(Qt::ToolButtonIconOnly);
+@@ -1429,6 +1467,28 @@
+     m_buttonVideoThumbs->setChecked(KdenliveSettings::videothumbnails());
+     connect(m_buttonVideoThumbs, &QAction::triggered, this, &MainWindow::slotSwitchVideoThumbs);
+ 
++    // Catavan: split button, its menu switches thumbnails on narrow clips (a cut recording has hundreds of small
++    // pieces: skipping their cropped thumbnails makes zooming lighter)
++    auto *wideClipThumbs = new QAction(i18n("Only on Clips Wider Than a Thumbnail"), this);
++    wideClipThumbs->setWhatsThis(xi18nc("@info:whatsthis", "Skips the video thumbnails of clips narrower than one thumbnail, and shows only the first one up to two thumbnail widths. Makes zooming lighter on projects with many small clips."));
++    wideClipThumbs->setCheckable(true);
++    wideClipThumbs->setChecked(KdenliveSettings::thumbsOnWideClipsOnly());
++    connect(wideClipThumbs, &QAction::toggled, this, [](bool checked) { KdenliveSettings::setThumbsOnWideClipsOnly(checked); });
++    connect(KdenliveSettings::self(), &KdenliveSettings::thumbsOnWideClipsOnlyChanged, wideClipThumbs,
++            [wideClipThumbs]() { wideClipThumbs->setChecked(KdenliveSettings::thumbsOnWideClipsOnly()); });
++    addAction(QStringLiteral("video_thumbs_wide_clips_only"), wideClipThumbs);
++    auto *videoThumbsMenu = new QMenu(this);
++    videoThumbsMenu->addAction(wideClipThumbs);
++    auto *videoThumbsButton = new QToolButton(this);
++    videoThumbsButton->setDefaultAction(m_buttonVideoThumbs);
++    videoThumbsButton->setPopupMode(QToolButton::MenuButtonPopup);
++    videoThumbsButton->setToolButtonStyle(Qt::ToolButtonIconOnly);
++    videoThumbsButton->setMenu(videoThumbsMenu);
++    auto *videoThumbsButtonAction = new QWidgetAction(this);
++    videoThumbsButtonAction->setDefaultWidget(videoThumbsButton);
++    videoThumbsButtonAction->setText(i18n("Video Thumbnails"));
++    videoThumbsButtonAction->setIcon(m_buttonVideoThumbs->icon());
++
+     // TODO: remove icon check ones we require KF > 6.1
+     QString waveformIconName = QIcon::hasThemeIcon(QStringLiteral("waveform")) ? QStringLiteral("waveform") : QStringLiteral("kdenlive-show-audiothumb");
+     m_buttonAudioThumbs = new QAction(QIcon::fromTheme(waveformIconName), i18n("Show Audio Thumbnails"), this);
+@@ -1602,7 +1662,7 @@
+     toolbar->addSeparator();
+     toolbar->addAction(m_buttonMouseZoomOnPlayhead);
+     toolbar->addAction(m_buttonTimelineTags);
+-    toolbar->addAction(m_buttonVideoThumbs);
++    toolbar->addAction(videoThumbsButtonAction);
+     toolbar->addAction(audioThumbsButtonAction);
+     toolbar->addAction(m_buttonShowMarkers);
+     toolbar->addAction(m_buttonHideClipOverlays);
+@@ -1615,6 +1675,68 @@
+ 
+     int small = style()->pixelMetric(QStyle::PM_SmallIconSize);
+     statusBar()->setMaximumHeight(2 * small);
++    if (KdenliveSettings::monitorSpeedSlider()) {
++        // Catavan: monitors playback speed, 0x to 4x in 0.01 steps, at the left of the messages
++        auto *speedWidget = new QWidget(this);
++        auto *speedLayout = new QHBoxLayout(speedWidget);
++        speedLayout->setContentsMargins(0, 0, 0, 0);
++        speedLayout->setSpacing(2);
++        m_speedSlider = new QSlider(Qt::Horizontal, speedWidget);
++        m_speedSlider->setRange(0, 400);
++        m_speedSlider->setSingleStep(1);
++        m_speedSlider->setPageStep(25);
++        m_speedSlider->setMaximumWidth(150);
++        m_speedSlider->setMinimumWidth(100);
++        m_speedSlider->setToolTip(i18nc("@info:tooltip Catavan", "Playback speed of the monitors (double click: 1x)"));
++        m_speedLabel = new QLabel(speedWidget);
++        m_speedLabel->setMinimumWidth(QFontMetrics(m_speedLabel->font()).horizontalAdvance(QStringLiteral("-10.00x ")));
++        auto *pitchBox = new QCheckBox(i18nc("@option:check Catavan: keep the audio pitch at other speeds", "Pitch"), speedWidget);
++        pitchBox->setToolTip(
++            i18nc("@info:tooltip Catavan", "Keep the audio pitch when playing at another speed (WSOLA, uses more processing)"));
++        pitchBox->setChecked(KdenliveSettings::monitorSpeedPreservePitch());
++        speedLayout->addWidget(m_speedSlider);
++        speedLayout->addWidget(m_speedLabel);
++        speedLayout->addWidget(pitchBox);
++        auto showSpeed = [this](int value) { m_speedLabel->setText(QStringLiteral("%1x").arg(value / 100., 0, 'f', 2)); };
++        // Negative speeds (J) only show in the label, the slider stays at 0
++        m_speedSlider->setValue(qRound(qBound(0., KdenliveSettings::monitorPlaybackSpeed(), 4.) * 100));
++        m_speedLabel->setText(QStringLiteral("%1x").arg(KdenliveSettings::monitorPlaybackSpeed(), 0, 'f', 2));
++        // Every speed change restarts the audio processing: while the slider moves only the label follows, the playback
++        // gets the speed once the slider stops (or is released)
++        m_speedApplyTimer = new QTimer(this);
++        m_speedApplyTimer->setSingleShot(true);
++        m_speedApplyTimer->setInterval(120);
++        auto applySpeed = [this]() {
++            AbstractMonitor *monitor = pCore->monitorManager()->activeMonitor();
++            if (monitor && monitor->isActive()) {
++                if (auto *m = qobject_cast<Monitor *>(monitor)) {
++                    m->setPlaybackSpeed(m_speedSlider->value() / 100.);
++                }
++            }
++        };
++        connect(m_speedApplyTimer, &QTimer::timeout, this, applySpeed);
++        connect(m_speedSlider, &QSlider::valueChanged, this, [this, showSpeed](int value) {
++            showSpeed(value);
++            KdenliveSettings::setMonitorPlaybackSpeed(value / 100.);
++            m_speedApplyTimer->start();
++        });
++        connect(m_speedSlider, &QSlider::sliderReleased, this, [this, applySpeed]() {
++            if (m_speedApplyTimer->isActive()) {
++                m_speedApplyTimer->stop();
++                applySpeed();
++            }
++        });
++        m_speedSlider->installEventFilter(this);
++        connect(pitchBox, &QCheckBox::toggled, this, [this](bool checked) {
++            KdenliveSettings::setMonitorSpeedPreservePitch(checked);
++            for (Monitor *m : {m_clipMonitor, m_projectMonitor}) {
++                if (m) {
++                    m->setSpeedPreservePitch(checked);
++                }
++            }
++        });
++        statusBar()->addWidget(speedWidget);
++    }
+     m_messageLabel = new StatusBarMessageLabel(this);
+     m_messageLabel->setSizePolicy(QSizePolicy::MinimumExpanding, QSizePolicy::MinimumExpanding);
+     connect(this, &MainWindow::displayMessage, m_messageLabel, &StatusBarMessageLabel::setMessage);
+@@ -1631,9 +1753,62 @@
+     addAction(QStringLiteral("insert_mode"), m_insertEditTool);
+ 
+     KActionCategory *toolsActionCategory = new KActionCategory(i18n("Tools"), actionCollection());
+-    addAction(QStringLiteral("select_tool"), m_buttonSelectTool, Qt::Key_S, toolsActionCategory);
+-    addAction(QStringLiteral("razor_tool"), m_buttonRazorTool, Qt::Key_X, toolsActionCategory);
+-    addAction(QStringLiteral("spacer_tool"), m_buttonSpacerTool, Qt::Key_M, toolsActionCategory);
++    // Catavan: S splits at the cursor (split_timeline_clips), X selects, razor tool has no shortcut
++    const bool vegasSplit = KdenliveSettings::splitShortcut();
++    addAction(QStringLiteral("select_tool"), m_buttonSelectTool, vegasSplit ? Qt::Key_X : Qt::Key_S, toolsActionCategory);
++    addAction(QStringLiteral("razor_tool"), m_buttonRazorTool, vegasSplit ? QKeySequence() : QKeySequence(Qt::Key_X), toolsActionCategory);
++    // Catavan: Auto Ripple toggle (M, Ctrl+L with vegasShortcuts) with its mode menu replaces the spacer tool button
++    const bool vegasRipple = KdenliveSettings::autoRippleTool();
++    addAction(QStringLiteral("spacer_tool"), m_buttonSpacerTool,
++              vegasRipple || KdenliveSettings::vegasShortcuts() ? QKeySequence() : QKeySequence(Qt::Key_M), toolsActionCategory);
++    m_buttonSpacerTool->setVisible(!vegasRipple);
++    auto *autoRipple = new QAction(QIcon::fromTheme(QStringLiteral("distribute-horizontal-x")),
++                                   i18nc("@action Catavan: move the following clips with each edit", "Auto Ripple"), this);
++    autoRipple->setToolTip(i18nc("@info:tooltip Catavan", "Auto Ripple: inserting, deleting or moving a clip also moves what follows it"));
++    autoRipple->setCheckable(true);
++    autoRipple->setChecked(KdenliveSettings::autoRipple());
++    autoRipple->setVisible(vegasRipple);
++    connect(autoRipple, &QAction::toggled, this, [](bool checked) { KdenliveSettings::setAutoRipple(checked); });
++    // Catavan (vegasShortcuts): Ctrl+L toggles Auto Ripple, M adds a marker
++    const QKeySequence autoRippleKey = KdenliveSettings::vegasShortcuts() ? QKeySequence(Qt::CTRL | Qt::Key_L) : QKeySequence(Qt::Key_M);
++    addAction(QStringLiteral("auto_ripple"), autoRipple, vegasRipple ? autoRippleKey : QKeySequence(), toolsActionCategory);
++    auto *rippleModeMenu = new QMenu(this);
++    auto *rippleModes = new QActionGroup(this);
++    QAction *rippleClips = rippleModeMenu->addAction(i18nc("@option Catavan auto ripple mode", "Clips Only"));
++    QAction *rippleMarkers = rippleModeMenu->addAction(i18nc("@option Catavan auto ripple mode", "Clips and Markers"));
++    for (QAction *a : {rippleClips, rippleMarkers}) {
++        a->setCheckable(true);
++        rippleModes->addAction(a);
++    }
++    (KdenliveSettings::autoRippleMarkers() ? rippleMarkers : rippleClips)->setChecked(true);
++    connect(rippleMarkers, &QAction::toggled, this, [](bool checked) { KdenliveSettings::setAutoRippleMarkers(checked); });
++    // Catavan: pulling back keeps the grouped clips in sync, or each track moves alone
++    rippleModeMenu->addSeparator();
++    auto *rippleSyncModes = new QActionGroup(this);
++    QAction *rippleSync = rippleModeMenu->addAction(i18nc("@option Catavan auto ripple mode", "Keep Sync"));
++    rippleSync->setToolTip(i18nc("@info:tooltip Catavan", "Clips grouped with the pulled clips move along, as far as the free space allows"));
++    QAction *rippleTrackOnly = rippleModeMenu->addAction(i18nc("@option Catavan auto ripple mode", "Each Track Alone"));
++    rippleTrackOnly->setToolTip(i18nc("@info:tooltip Catavan", "Each track is pulled back as far as its own free space allows, even if grouped clips lose sync"));
++    rippleModeMenu->setToolTipsVisible(true);
++    for (QAction *a : {rippleSync, rippleTrackOnly}) {
++        a->setCheckable(true);
++        rippleSyncModes->addAction(a);
++    }
++    (KdenliveSettings::autoRippleSync() ? rippleSync : rippleTrackOnly)->setChecked(true);
++    connect(rippleSync, &QAction::toggled, this, [](bool checked) { KdenliveSettings::setAutoRippleSync(checked); });
++    auto *autoRippleButton = new QToolButton(this);
++    autoRippleButton->setDefaultAction(autoRipple);
++    autoRippleButton->setPopupMode(QToolButton::MenuButtonPopup);
++    autoRippleButton->setToolButtonStyle(Qt::ToolButtonIconOnly);
++    autoRippleButton->setAutoRaise(true);
++    autoRippleButton->setMenu(rippleModeMenu);
++    auto *autoRippleButtonAction = new QWidgetAction(this);
++    autoRippleButtonAction->setDefaultWidget(autoRippleButton);
++    autoRippleButtonAction->setText(autoRipple->text());
++    autoRippleButtonAction->setIcon(autoRipple->icon());
++    autoRippleButtonAction->setVisible(vegasRipple);
++    actionCollection()->addAction(QStringLiteral("auto_ripple_button"), autoRippleButtonAction);
++    actionCollection()->setShortcutsConfigurable(autoRippleButtonAction, false);
+     addAction(QStringLiteral("ripple_tool"), m_buttonRippleTool, {}, toolsActionCategory);
+     // addAction(QStringLiteral("roll_tool"), m_buttonRollTool, QKeySequence(), toolsActionCategory);
+     addAction(QStringLiteral("slip_tool"), m_buttonSlipTool, {}, toolsActionCategory);
+@@ -1847,11 +2022,36 @@
+               Qt::SHIFT | Qt::Key_G);
+ 
+     QAction *overwriteZone = addAction(QStringLiteral("overwrite_to_in_point"), i18n("Overwrite Clip Zone in Timeline"), this, SLOT(slotInsertClipOverwrite()),
+-                                       QIcon::fromTheme(QStringLiteral("timeline-overwrite")), Qt::Key_B);
++                                       QIcon::fromTheme(QStringLiteral("timeline-overwrite")),
++                                       // Catavan (vegasShortcuts): Shift+B / Shift+V, V is left to the volume curves
++                                       KdenliveSettings::vegasShortcuts() ? QKeySequence(Qt::SHIFT | Qt::Key_B) : QKeySequence(Qt::Key_B));
+     overwriteZone->setWhatsThis(xi18nc("@info:whatsthis", "When clicked the zone of the clip currently selected in the project bin is inserted at the playhead "
+                                                           "position in the active timeline. Clips at the insert position are cut and overwritten."));
+     QAction *insertZone = addAction(QStringLiteral("insert_to_in_point"), i18n("Insert Clip Zone in Timeline"), this, SLOT(slotInsertClipInsert()),
+-                                    QIcon::fromTheme(QStringLiteral("timeline-insert")), Qt::Key_V);
++                                    QIcon::fromTheme(QStringLiteral("timeline-insert")),
++                                    KdenliveSettings::vegasShortcuts() ? QKeySequence(Qt::SHIFT | Qt::Key_V) : QKeySequence(Qt::Key_V));
++    // Catavan (volumeCurves): V shows the volume curves of the audio tracks (V is free with vegasShortcuts)
++    auto *showVolumeCurves = new QAction(QIcon::fromTheme(QStringLiteral("audio-volume-medium")), i18n("Show Volume Curves"), this);
++    showVolumeCurves->setCheckable(true);
++    showVolumeCurves->setChecked(KdenliveSettings::volumeCurves() && KdenliveSettings::showVolumeCurves());
++    showVolumeCurves->setEnabled(KdenliveSettings::volumeCurves());
++    showVolumeCurves->setWhatsThis(xi18nc("@info:whatsthis", "Shows a volume line over each audio track. Double click the line to add a point, drag the "
++                                                             "points, right click a point for the curve type or to delete it."));
++    connect(showVolumeCurves, &QAction::toggled, this, [](bool on) { KdenliveSettings::setShowVolumeCurves(on); });
++    addAction(QStringLiteral("show_volume_curves"), showVolumeCurves, KdenliveSettings::vegasShortcuts() ? QKeySequence(Qt::Key_V) : QKeySequence());
++    // Catavan (volumeCurves): the points follow the clips under them, as Vegas' Lock Envelopes to Events; the timeline
++    // toolbar shows its button only with the curves
++    auto *followClips = new QAction(QIcon::fromTheme(QStringLiteral("object-locked")), i18n("Lock Volume Points to Clips"), this);
++    followClips->setCheckable(true);
++    followClips->setChecked(KdenliveSettings::volumeCurvesFollowClips());
++    followClips->setEnabled(KdenliveSettings::volumeCurves());
++    followClips->setVisible(showVolumeCurves->isChecked());
++    followClips->setToolTip(i18n("Lock Volume Points to Clips: moving, trimming or rippling a clip moves the volume curve points over it"));
++    followClips->setWhatsThis(xi18nc("@info:whatsthis", "When on, the volume curve points over a clip move with it when the clip is moved, trimmed or "
++                                                        "pulled by Auto Ripple. When off, the points stay at their time."));
++    connect(followClips, &QAction::toggled, this, [](bool on) { KdenliveSettings::setVolumeCurvesFollowClips(on); });
++    connect(showVolumeCurves, &QAction::toggled, followClips, &QAction::setVisible);
++    addAction(QStringLiteral("volume_curves_follow_clips"), followClips);
+     insertZone->setWhatsThis(xi18nc("@info:whatsthis", "When clicked the zone of the clip currently selected in the project bin is inserted at the playhead "
+                                                        "position in the active timeline. Clips at the insert position are cut and shifted to the right."));
+     QAction *extractZone = addAction(QStringLiteral("remove_extract"), i18n("Extract Timeline Zone"), this, SLOT(slotExtractZone()),
+@@ -1967,6 +2167,69 @@
+     extractClip->setData('C');
+     extractClip->setEnabled(false);
+ 
++    if (KdenliveSettings::pauseTools()) {
++        // Catavan: not in the "Current Selection" category, whose actions are disabled when no clip is selected (always
++        // the case in the pre-edit, which clears the selection)
++        auto *aiEditCategory = new KActionCategory(i18n("AI Editing"), actionCollection());
++        // Catavan: pause pre-edit (see pythoninterfaces/catavanpauses.h)
++        auto *pauses = new CatavanPauses(this);
++        auto *pauseMode = new QAction(QIcon::fromTheme(QStringLiteral("media-playback-pause")), i18n("Smart Pre-edit"), this);
++        pauseMode->setToolTip(i18n("Lock the clips and review, in two steps, the pauses and then the retakes marked by the transcription: only the marks can be changed"));
++        addAction(QStringLiteral("catavan_pause_mode"), pauseMode, QKeySequence(), aiEditCategory);
++        // Not checkable: the menu only shows outside the pre-edit. It enters the pre-edit, or leaves it (Exit of the
++        // pre-edit bar triggers it too).
++        connect(pauseMode, &QAction::triggered, pauses, [this, pauses]() {
++            auto timeline = getCurrentTimeline();
++            pauses->setMode(!(timeline && timeline->controller()->pauseMode()));
++        });
++        pauses->setModeAction(pauseMode);
++        addAction(QStringLiteral("catavan_detect_pauses"), i18n("Detect Pauses"), pauses, SLOT(detectInTimeline()),
++                  QIcon::fromTheme(QStringLiteral("media-playback-pause")), QKeySequence(), aiEditCategory);
++        addAction(QStringLiteral("catavan_remove_marked_pauses"), i18n("Remove Marked Parts"), pauses, SLOT(removeMarked()),
++                  QIcon::fromTheme(QStringLiteral("edit-cut")), QKeySequence(), aiEditCategory);
++        addAction(QStringLiteral("catavan_clear_pause_marks"), i18n("Clear Pause Marks"), pauses, SLOT(clearMarks()),
++                  QIcon::fromTheme(QStringLiteral("edit-clear")), QKeySequence(), aiEditCategory);
++        addAction(QStringLiteral("catavan_transcribe_again"), i18n("Transcribe Again"), pauses, SLOT(transcribeAgain()),
++                  QIcon::fromTheme(QStringLiteral("view-refresh")), QKeySequence(), aiEditCategory);
++        QAction *aiSetup = new QAction(QIcon::fromTheme(QStringLiteral("configure")), i18n("AI Setup…"), this);
++        aiSetup->setToolTip(i18n("Install the transcription engine and choose its model, language and glossaries"));
++        addAction(QStringLiteral("catavan_ai_setup"), aiSetup, QKeySequence(), QStringLiteral("settings"));
++        addAction(QStringLiteral("catavan_prepare_agent_folder"), i18n("Prepare Folder for AI Agents"), pauses, SLOT(prepareAgentFolder()),
++                  QIcon::fromTheme(QStringLiteral("folder-new")), QKeySequence(), QStringLiteral("settings"));
++        connect(aiSetup, &QAction::triggered, this, []() { CatavanAiSetup::showDialog(); });
++        // Catavan: subtitles from the transcript that follow the edit (see pythoninterfaces/catavansubtitles.h)
++        m_catavanSubtitles = new CatavanSubtitles(this);
++        auto *autoSubtitles = new QAction(QIcon::fromTheme(QStringLiteral("add-subtitle")), i18n("Automatic Subtitles"), this);
++        autoSubtitles->setCheckable(true);
++        autoSubtitles->setToolTip(i18n("Subtitles from the transcription, on the subtitle track: they follow every cut, trim and move of the clips"));
++        // Not a selection action: it works on the whole timeline, with no clip selected.
++        addAction(QStringLiteral("catavan_auto_subtitles"), autoSubtitles, QKeySequence(), static_cast<KActionCategory *>(nullptr));
++        connect(autoSubtitles, &QAction::toggled, m_catavanSubtitles, &CatavanSubtitles::setEnabled);
++        m_catavanSubtitles->setAction(autoSubtitles);
++        // Catavan: edit suggestions of an AI agent as colored zones (see pythoninterfaces/catavansuggestions.h)
++        m_catavanSuggestions = new CatavanSuggestions(this);
++        // A click on a cut suggested by the agent opens the retake step of the smart pre-edit
++        connect(m_catavanSuggestions, &CatavanSuggestions::reviewRetakes, pauses, &CatavanPauses::reviewRetakes);
++        auto *placeSuggestions = addAction(QStringLiteral("catavan_place_suggestions"), i18n("Place Agent Suggestions"), m_catavanSuggestions,
++                                           SLOT(placeAll()), QIcon::fromTheme(QStringLiteral("games-hint")), QKeySequence(),
++                                           static_cast<KActionCategory *>(nullptr));
++        placeSuggestions->setToolTip(i18n("Edit suggestions of an AI agent (images, videos, animations, sound effects, music...) as colored zones on "
++                                          "AI tracks of the timeline. They appear by themselves when the agent writes them; this shows them all and "
++                                          "creates again the AI tracks deleted"));
++        auto *showSuggestions = new QAction(QIcon::fromTheme(QStringLiteral("view-visible")), i18nc("AI suggestions, short for a toolbar button", "AI"), this);
++        showSuggestions->setCheckable(true);
++        showSuggestions->setToolTip(i18n("Show or hide the suggestions of the AI agent on the timeline tracks"));
++        addAction(QStringLiteral("catavan_show_suggestions"), showSuggestions, QKeySequence(), static_cast<KActionCategory *>(nullptr));
++        m_catavanSuggestions->setVisibleAction(showSuggestions);
++        auto eyeIcon = [showSuggestions](bool on) {
++            showSuggestions->setIcon(QIcon::fromTheme(on ? QStringLiteral("view-visible") : QStringLiteral("view-hidden")));
++        };
++        eyeIcon(showSuggestions->isChecked());
++        connect(showSuggestions, &QAction::toggled, this, eyeIcon);
++        addAction(QStringLiteral("catavan_subtitle_options"), i18n("Subtitle Options…"), m_catavanSubtitles, SLOT(showOptions()),
++                  QIcon::fromTheme(QStringLiteral("format-text-color")), QKeySequence(), static_cast<KActionCategory *>(nullptr));
++    }
++
+     QAction *extractToBin =
+         addAction(QStringLiteral("save_to_bin"), i18n("Save Clip Part to Bin"), this, SLOT(slotSaveZoneToBin()), QIcon(), QKeySequence(), clipActionCategory);
+     extractToBin->setData('C');
+@@ -2016,6 +2279,12 @@
+     act->setCheckable(true);
+     act->setEnabled(false);
+ 
++    // Catavan: speed going gradually from one value to another (a time remap), "R" as Time Remap
++    act = addAction(QStringLiteral("edit_item_speed_ramp"), i18n("Speed Ramp…"), this, SLOT(slotSpeedRampItem()), QIcon::fromTheme(QStringLiteral("speedometer")),
++                    QKeySequence(), clipActionCategory);
++    act->setData('R');
++    act->setEnabled(false);
++
+     act = addAction(QStringLiteral("clip_in_project_tree"), i18n("Clip in Project Bin"), this, SLOT(slotClipInProjectTree()),
+                     QIcon::fromTheme(QStringLiteral("find-location")), QKeySequence(), clipActionCategory);
+     act->setEnabled(false);
+@@ -2038,6 +2307,10 @@
+     addAction(QStringLiteral("cut_timeline_all_clips"), i18n("Cut All Clips"), this, SLOT(slotCutTimelineAllClips()),
+               QIcon::fromTheme(QStringLiteral("edit-cut")), Qt::CTRL | Qt::SHIFT | Qt::Key_R);
+ 
++    // Catavan: cut the selected clips at the action cursor (or playhead); without selection, the active tracks
++    addAction(QStringLiteral("split_timeline_clips"), i18nc("@action Catavan: split clips at the cursor", "Split"), this, SLOT(slotSplitTimelineClips()),
++              QIcon::fromTheme(QStringLiteral("edit-cut")), KdenliveSettings::splitShortcut() ? QKeySequence(Qt::Key_S) : QKeySequence());
++
+     addAction(QStringLiteral("delete_timeline_clip"), i18n("Delete Selected Item"), this, SLOT(slotDeleteItem()),
+               QIcon::fromTheme(QStringLiteral("edit-delete")), Qt::Key_Delete);
+ 
+@@ -2066,12 +2339,20 @@
+                                    QIcon::fromTheme(QStringLiteral("object-group")), Qt::CTRL | Qt::Key_G, clipActionCategory);
+     // "G" as data means this action should only be available for multiple items selection
+     groupClip->setData('G');
++    if (KdenliveSettings::vegasShortcuts()) {
++        // Catavan: G groups, as in Vegas
++        actionCollection()->setDefaultShortcuts(groupClip, {QKeySequence(Qt::Key_G), QKeySequence(Qt::CTRL | Qt::Key_G)});
++    }
+     groupClip->setEnabled(false);
+ 
+     QAction *ungroupClip = addAction(QStringLiteral("ungroup_clip"), i18n("Ungroup Clips"), this, SLOT(slotUnGroupClips()),
+                                      QIcon::fromTheme(QStringLiteral("object-ungroup")), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_G), clipActionCategory);
+     // "U" as data means this action should only be available if selection is a group
+     ungroupClip->setData('U');
++    if (KdenliveSettings::removeMixClips()) {
++        // Catavan: U ungroups, as in Vegas (Mix Clips is hidden)
++        actionCollection()->setDefaultShortcuts(ungroupClip, {QKeySequence(Qt::Key_U), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_G)});
++    }
+     ungroupClip->setEnabled(false);
+ 
+     QAction *sentToSequence = addAction(QStringLiteral("send_sequence"), i18n("Create Sequence from Selection"), this, SLOT(slotCreateSequenceFromSelection()),
+@@ -2180,8 +2461,9 @@
+     disablePreview->setCheckable(true);
+     addAction(QStringLiteral("disable_preview"), disablePreview);
+ 
++    // Catavan (vegasShortcuts): M adds a marker, as in Vegas
+     addAction(QStringLiteral("add_sequence_marker"), i18n("Add/Remove Timeline Marker"), this, SLOT(slotAddGuide()),
+-              QIcon::fromTheme(QStringLiteral("bookmarks")), Qt::Key_G);
++              QIcon::fromTheme(QStringLiteral("bookmarks")), KdenliveSettings::vegasShortcuts() ? Qt::Key_M : Qt::Key_G);
+     addAction(QStringLiteral("delete_sequence_marker"), i18n("Delete Timeline Marker"), this, SLOT(slotDeleteGuide()),
+               QIcon::fromTheme(QStringLiteral("bookmark-remove")));
+     addAction(QStringLiteral("delete_all_sequence_markers"), i18n("Delete All Timeline Markers"), this, SLOT(slotDeleteAllSequenceMarkers()),
+@@ -2227,7 +2509,10 @@
+     KStandardAction::quit(this, &MainWindow::close, actionCollection());
+     KStandardAction::keyBindings(this, &MainWindow::slotEditKeys, actionCollection());
+     KStandardAction::preferences(this, &MainWindow::slotPreferences, actionCollection());
++    // Catavan: no notifications on Windows (see ProjectManager::saveFileAs), so nothing to configure there
++#ifndef Q_OS_WIN
+     KStandardAction::configureNotifications(this, &MainWindow::configureNotifications, actionCollection());
++#endif
+     KStandardAction::fullScreen(this, &MainWindow::slotFullScreen, this, actionCollection());
+ 
+     // cppcheck-suppress legacyUninitvar
+@@ -2837,7 +3122,7 @@
+     KShortcutsDialog *dialog = new KShortcutsDialog(KShortcutsEditor::AllActions, KShortcutsEditor::LetterShortcutsAllowed, this);
+ 
+     KNSWidgets::Action *downloadKeybordSchemes =
+-        new KNSWidgets::Action(i18n("Download New Keyboard Schemes…"), QStringLiteral(":data/kdenlive_keyboardschemes.knsrc"), this);
++        new KNSWidgets::Action(i18n("Download New Keyboard Schemes…"), QStringLiteral(":data/catavan_keyboardschemes.knsrc"), this);
+     connect(downloadKeybordSchemes, &KNSWidgets::Action::dialogFinished, this, [&, dialog](const QList<KNSCore::Entry> &changedEntries) {
+         if (changedEntries.count() > 0) {
+             for (auto &entry : changedEntries) {
+@@ -2954,7 +3239,7 @@
+ {
+     if (clean) {
+         if (KMessageBox::warningContinueCancel(this,
+-                                               i18n("This will delete Kdenlive's configuration file and restart the application. Do you want to proceed?"),
++                                               i18n("This will delete Catavan's configuration file and restart the application. Do you want to proceed?"),
+                                                i18nc("@title:window", "Reset Configuration")) != KMessageBox::Continue) {
+             return;
+         }
+@@ -2989,6 +3274,20 @@
+     m_buttonVideoThumbs->setChecked(KdenliveSettings::videothumbnails());
+     m_buttonShowMarkers->setChecked(KdenliveSettings::showmarkers());
+ 
++    // Catavan: free track layout switched, show the tracks in their new order
++    static bool freeTrackLayout = KdenliveSettings::freeTrackLayout();
++    if (freeTrackLayout != KdenliveSettings::freeTrackLayout()) {
++        freeTrackLayout = KdenliveSettings::freeTrackLayout();
++        for (const char *name : {"timeline_view_split", "timeline_view_split_reverse", "timeline_mixed_view"}) {
++            if (QAction *viewAction = actionCollection()->action(QLatin1String(name))) {
++                viewAction->setEnabled(!freeTrackLayout);
++            }
++        }
++        if (getCurrentTimeline() && getCurrentTimeline()->model()) {
++            getCurrentTimeline()->model()->_resetView();
++        }
++    }
++
+     // Update list of transcoding profiles
+     buildDynamicActions();
+     loadClipActions();
+@@ -3417,6 +3716,11 @@
+     getCurrentTimeline()->controller()->replaceClip();
+ }
+ 
++void MainWindow::slotSplitTimelineClips()
++{
++    getCurrentTimeline()->controller()->splitClipsAtCursor();
++}
++
+ void MainWindow::slotCutTimelineAllClips()
+ {
+     getCurrentTimeline()->controller()->cutAllClipsUnderCursor();
+@@ -4950,6 +5254,14 @@
+     }
+ }
+ 
++void MainWindow::slotSpeedRampItem()
++{
++    TimelineWidget *current = getCurrentTimeline();
++    if (current) {
++        current->controller()->speedRampItem(-1);
++    }
++}
++
+ void MainWindow::slotEditItemSpeed()
+ {
+     TimelineWidget *current = getCurrentTimeline();
+@@ -5286,8 +5598,37 @@
+     clipboard->setText(debuginfo);
+ }
+ 
++void MainWindow::connectSpeedSlider(Monitor *monitor)
++{
++    if (!m_speedSlider || !monitor) {
++        return;
++    }
++    // Catavan: the slider follows the speed set by play, J/K/L or the slider itself; below 0x or beyond 4x
++    // (J/L only) it stays at its end and the label shows the real speed
++    auto showSpeed = [this](double speed) {
++        QSignalBlocker blocker(m_speedSlider);
++        m_speedSlider->setValue(qRound(qBound(0., speed, 4.) * 100));
++        m_speedLabel->setText(QStringLiteral("%1x").arg(speed, 0, 'f', 2));
++    };
++    MonitorProxy *proxy = monitor->getControllerProxy();
++    connect(proxy, &MonitorProxy::speedChanged, this, [proxy, showSpeed]() {
++        double speed = proxy->property("speed").toDouble();
++        // A pause (0) keeps the speed of the next play
++        if (!qFuzzyIsNull(speed)) {
++            showSpeed(speed);
++            KdenliveSettings::setMonitorPlaybackSpeed(speed);
++        }
++    });
++    connect(monitor, &Monitor::playbackSpeedChanged, this, showSpeed);
++}
++
+ bool MainWindow::eventFilter(QObject *object, QEvent *event)
+ {
++    if (object == m_speedSlider && event->type() == QEvent::MouseButtonDblClick) {
++        // Catavan: back to normal speed
++        m_speedSlider->setValue(100);
++        return true;
++    }
+     switch (event->type()) {
+     case QEvent::ShortcutOverride:
+         if (static_cast<QKeyEvent *>(event)->key() == Qt::Key_Escape) {
+@@ -5548,8 +5889,8 @@
+         return;
+     }
+     if (KdenliveSettings::checkForUpdate()) {
+-        // Check if the Kdenlive version is very old
+-        const QStringList kdenliveVersion = KAboutData::applicationData().version().split(QLatin1Char('.'));
++        // Check if the Kdenlive version is very old (Catavan: the Kdenlive base version, not the application one)
++        const QStringList kdenliveVersion = QStringLiteral(KDENLIVE_VERSION).split(QLatin1Char('.'));
+         if (kdenliveVersion.size() > 2) {
+             bool ok;
+             int kdenliveYear = kdenliveVersion.at(0).toInt(&ok);
+@@ -5713,6 +6054,18 @@
+     connect(getCurrentTimeline()->controller(), &TimelineController::durationChanged, pCore->projectManager(), &ProjectManager::adjustProjectDuration);
+     connect(pCore.get(), &Core::processDragEnd, getCurrentTimeline(), &TimelineWidget::endDrag);
+     pCore->monitorManager()->activateMonitor(Kdenlive::ProjectMonitor);
++    if (m_catavanSubtitles) {
++        // Catavan: automatic subtitles follow the timeline now shown, if its project asks
++        m_catavanSubtitles->timelineChanged();
++    }
++    if (m_catavanSuggestions) {
++        // Catavan: watch the edit suggestions of an AI agent beside this project
++        m_catavanSuggestions->timelineChanged();
++    }
++    if (!getCurrentTimeline()->model()->catavanClipPlacesValid) {
++        // Catavan (volumeCurves): where the clips are, for the volume curve points to follow the next moves
++        TimelineFunctions::snapshotClipPlaces(getCurrentTimeline()->model());
++    }
+ 
+     KdenliveDoc *project = pCore->currentDoc();
+     QSignalBlocker blocker(m_zoomSlider);

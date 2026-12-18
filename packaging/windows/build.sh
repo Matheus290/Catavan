@@ -29,6 +29,12 @@ DIR="$WORK/$NAME"
 OUT="$CACHE/packages/$NAME.zip"
 
 [ -f "$PREFIX/bin/catavan.exe" ] || die "Catavan is not built in $PREFIX; run ./build.sh first."
+# The build in $PREFIX must be of this version: a stale build left in the default cache (CATAVAN_BUILD_CACHE not set
+# in this shell) would otherwise be packaged under the new version's name. The newest release of the installed
+# metainfo is the version that build was made from.
+BUILT="$(sed -nE 's/.*<release version="([^"]+)".*/\1/p' "$PREFIX/bin/data/metainfo/com.hexoby.Catavan.metainfo.xml" 2>/dev/null | head -1 || true)"
+[ "$BUILT" = "$VERSION" ] || die "The build in $PREFIX is Catavan ${BUILT:-of an unknown version}, not $VERSION. Set CATAVAN_BUILD_CACHE to the folder ./build.sh used, or run ./build.sh first."
+log "Packaging the Catavan $VERSION built in $PREFIX"
 
 rm -rf "$DIR"
 mkdir -p "$DIR/bin" "$DIR/lib" "$DIR/share" "$CACHE/packages"

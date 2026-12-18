@@ -222,8 +222,7 @@ QSV) and keep their settings apart from an installed Kdenlive.
 
 ## Installing on Windows
 
-Download from the [Releases](https://github.com/Matheus290/Catavan/releases) page (Windows 10 or 11, 64-bit; the
-0.4.0 packages are coming soon):
+Download from the [Releases](https://github.com/Matheus290/Catavan/releases) page (Windows 10 or 11, 64-bit):
 
 - **Installer** (`Catavan-*-windows-x86_64-setup.exe`): installs into `Program Files` with Start menu and desktop
   shortcuts, and adds Catavan to the "Open with" list of `.kdenlive` projects without changing their default app.

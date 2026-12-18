@@ -1257,6 +1257,9 @@ Build options of `build.sh`:
   copies each DLL found in `$MINGW_PREFIX/bin` until nothing new appears. DLLs loaded at run time are invisible to
   the walk: `libmediainfo-0.dll` is copied by name. `Catavan.cmd` at the top starts `bin\catavan.exe`. Output:
   `packages/Catavan-<version>-windows-x86_64.zip` + `.sha256` (bsdtar).
+  - It refuses a build of another version: the first `<release version>` of the installed metainfo must match the
+    version of the sources. Without `CATAVAN_BUILD_CACHE` in the shell, the default cache can hold an old build that
+    would otherwise be packaged under the new name (it happened with 0.4.0).
   - Icon colors (`main.cpp`, patch `branding`): `KIconTheme::initTheme()` runs before the `QApplication` and adds
     `<plugin path>/kiconthemes6` (the KIconEngine, which recolors Breeze icons for the color scheme) only for the
     plugin paths Qt knows at that moment. `bin/qt.conf` is read only once the application exists, so in the package
@@ -1305,6 +1308,12 @@ Build options of `build.sh`:
   - frei0r: on Windows MLT only looks for the plugins in `lib/frei0r-1` next to the executable (no `FREI0R_PATH`), so
     `build.sh mlt` copies the MSYS2 plugins there (7.7 MB; a junction would be followed by `--clean`).
   - Starting Catavan from a hidden console (`Start-Process -WindowStyle Hidden`) hides its first window too.
+  - No notifications (patch `windows-notifications`): the KNotifications of MSYS2 is built without D-Bus and without
+    SnoreToast, so it creates no plugin and `KNotificationManager::notify()` dereferences a null plugin. Every event
+    with an action in the notifyrc crashed (render started/finished, "Saving successful"). The 7 sends and the
+    *Configure Notifications* menu entry are under `#ifndef Q_OS_WIN`.
+  - The AI engine needs an NTFS or ReFS disk: `uv` links the Python version folders with junctions, which exFAT, FAT32
+    and cloud drives refuse (os error 1). `setup_env.ps1` checks `DriveFormat` first and fails with a clear message.
 - **MLT modules off:** xine, ndi (proprietary SDK) and, on Windows, movit (no MSYS2 package). Glaxnimate, OpenCV and
   RNNoise are on with `EXTRA_MODULES=1` (the default; see "Structure").
 

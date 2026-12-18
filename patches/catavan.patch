@@ -16428,10 +16428,10 @@ index 0000000..5a9cf5d
 +    return path
 diff --git a/kdenlive-26.08.2/data/scripts/catavan-ai/setup_env.ps1 b/kdenlive-26.08.2/data/scripts/catavan-ai/setup_env.ps1
 new file mode 100644
-index 0000000..2a9b4cc
+index 0000000..a267289
 --- /dev/null
 +++ b/kdenlive-26.08.2/data/scripts/catavan-ai/setup_env.ps1
-@@ -0,0 +1,158 @@
+@@ -0,0 +1,166 @@
 +# SPDX-FileCopyrightText: 2026 Matheus Salvalagio
 +# SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
 +#
@@ -16508,6 +16508,14 @@ index 0000000..2a9b4cc
 +foreach ($d in 'bin', 'cache', 'envs') { New-Item -ItemType Directory -Force -Path (Join-Path $data $d) | Out-Null }
 +
 +Progress 2 checking
++# The disk must be NTFS (or ReFS): uv links the Python version folders with junctions, which exFAT, FAT32 and virtual
++# cloud drives do not support ("Incorrect function", os error 1, after the Python download).
++$fsName = ''
++try { $fsName = (New-Object System.IO.DriveInfo ([System.IO.Path]::GetPathRoot($data))).DriveFormat } catch { }
++if ($fsName -and @('NTFS', 'ReFS') -notcontains $fsName) {
++    Fail "the AI data folder must be on an NTFS disk, and $([System.IO.Path]::GetPathRoot($data)) is $fsName. Choose a folder on another disk."
++}
++
 +# Free space: the environment and the models take ~10 GB.
 +if (-not (Test-Path -LiteralPath $py)) {
 +    try {
@@ -38682,7 +38690,7 @@ index c6e81fc..d3cae91 100644
      f->setFrameShape(QFrame::NoFrame);
      auto *l = new QHBoxLayout;
 diff --git a/kdenlive-26.08.2/src/dialogs/renderwidget.cpp b/kdenlive-26.08.2/src/dialogs/renderwidget.cpp
-index b61c340..786031e 100644
+index b61c340..987c12c 100644
 --- a/kdenlive-26.08.2/src/dialogs/renderwidget.cpp
 +++ b/kdenlive-26.08.2/src/dialogs/renderwidget.cpp
 @@ -524,7 +524,7 @@ RenderWidget::RenderWidget(bool enableProxy, QWidget *parent)
@@ -38694,6 +38702,50 @@ index b61c340..786031e 100644
      }
  
  #ifndef NODBUS
+@@ -1203,7 +1203,11 @@ void RenderWidget::startRendering(RenderJobItem *item)
+         item->setStatus(FAILEDJOB);
+     } else {
+ 
++        // Catavan: no notifications on Windows. The KNotifications of MSYS2 has no backend there (no D-Bus, no SnoreToast),
++        // and KNotificationManager::notify() then calls a null plugin: every event with an action crashed (render, save).
++#ifndef Q_OS_WIN
+         KNotification::event(QStringLiteral("RenderStarted"), i18n("Rendering %1 started", item->text(1)), QPixmap());
++#endif
+     }
+ }
+ 
+@@ -1742,9 +1746,13 @@ void RenderWidget::slotCheckFreeMemory()
+                 return;
+             }
+             m_lowMemStatus = veryLow ? VeryLowMemory : LowMemory;
++            // Catavan: no notifications on Windows. The KNotifications of MSYS2 has no backend there (no D-Bus, no SnoreToast),
++            // and KNotificationManager::notify() then calls a null plugin: every event with an action crashed (render, save).
++#ifndef Q_OS_WIN
+             KNotification *notify = new KNotification(QStringLiteral("ErrorMessage"));
+             notify->setText(errorMessage);
+             notify->sendEvent();
++#endif
+             // Increase the memory check frequency
+             m_memCheckTimer.setInterval(5000);
+         } else if (m_lowMemStatus != NoWarning) {
+@@ -1813,6 +1821,9 @@ void RenderWidget::setRenderStatus(const QString &dest, int status, const QStrin
+         m_shareMenu->model()->setPluginType(QStringLiteral("Export"));
+         m_shareMenu->reload();
+ 
++        // Catavan: no notifications on Windows. The KNotifications of MSYS2 has no backend there (no D-Bus, no SnoreToast),
++        // and KNotificationManager::notify() then calls a null plugin: every event with an action crashed (render, save).
++#ifndef Q_OS_WIN
+         KNotification *notify = new KNotification(QStringLiteral("RenderFinished"));
+         QString notif;
+         if (!firstPassRendering) {
+@@ -1823,6 +1834,7 @@ void RenderWidget::setRenderStatus(const QString &dest, int status, const QStrin
+         }
+         notify->setText(notif);
+         notify->sendEvent();
++#endif
+         const QUrl url = QUrl::fromLocalFile(item->data(1, Qt::DisplayRole).toString());
+         bool exists = QFile(url.toLocalFile()).exists();
+         if (exists && !firstPassRendering) {
 diff --git a/kdenlive-26.08.2/src/dialogs/settings/kdenlivesettingsdialog.cpp b/kdenlive-26.08.2/src/dialogs/settings/kdenlivesettingsdialog.cpp
 index d87e676..dfea1da 100644
 --- a/kdenlive-26.08.2/src/dialogs/settings/kdenlivesettingsdialog.cpp
@@ -38707,6 +38759,33 @@ index d87e676..dfea1da 100644
              restart = true;
          } else {
              m_configSdl.kcfg_gpu_accel->setChecked(KdenliveSettings::gpu_accel());
+diff --git a/kdenlive-26.08.2/src/dialogs/speechdialog.cpp b/kdenlive-26.08.2/src/dialogs/speechdialog.cpp
+index fea1c37..3cafedc 100644
+--- a/kdenlive-26.08.2/src/dialogs/speechdialog.cpp
++++ b/kdenlive-26.08.2/src/dialogs/speechdialog.cpp
+@@ -445,14 +445,22 @@ void SpeechDialog::slotProcessSpeechStatus(int exitCode, QProcess::ExitStatus st
+         speech_info->setMessageType(KMessageWidget::Warning);
+         speech_info->setText(i18n("Speech recognition failed:\n%1", m_speechJob->readAllStandardError()));
+         speech_info->animatedShow();
++        // Catavan: no notifications on Windows. The KNotifications of MSYS2 has no backend there (no D-Bus, no SnoreToast),
++        // and KNotificationManager::notify() then calls a null plugin: every event with an action crashed (render, save).
++#ifndef Q_OS_WIN
+         KNotification::event(QStringLiteral("SpeechRecognitionFinished"), i18n("Speech recognition failed"), QPixmap());
++#endif
+         return;
+     }
+ 
+     m_timeline->getSubtitleModel()->importSubtitle(m_tmpSrtPath, m_zone.x(), true);
+     speech_info->setMessageType(KMessageWidget::Positive);
+     speech_info->setText(i18n("Subtitles imported"));
++    // Catavan: no notifications on Windows. The KNotifications of MSYS2 has no backend there (no D-Bus, no SnoreToast),
++    // and KNotificationManager::notify() then calls a null plugin: every event with an action crashed (render, save).
++#ifndef Q_OS_WIN
+     KNotification::event(QStringLiteral("SpeechRecognitionFinished"), i18n("Speech recognition finished, subtitles imported"), QPixmap());
++#endif
+     QFile::remove(m_tmpSrtPath);
+     frame_progress->setVisible(false);
+ }
 diff --git a/kdenlive-26.08.2/src/dialogs/splash.cpp b/kdenlive-26.08.2/src/dialogs/splash.cpp
 index 6fb828a..9576129 100644
 --- a/kdenlive-26.08.2/src/dialogs/splash.cpp
@@ -39618,7 +39697,7 @@ index e9a7e95..640da14 100644
    <ToolBar name="extraToolBar">
      <text>Extra Toolbar</text>
 diff --git a/kdenlive-26.08.2/src/main.cpp b/kdenlive-26.08.2/src/main.cpp
-index 83df480..c8cd7bc 100644
+index 83df480..92468e5 100644
 --- a/kdenlive-26.08.2/src/main.cpp
 +++ b/kdenlive-26.08.2/src/main.cpp
 @@ -47,6 +47,7 @@ SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
@@ -39772,8 +39851,20 @@ index 83df480..c8cd7bc 100644
                                      QStringLiteral("renderPreset"), QString());
      parser.addOption(presetOption);
  
+@@ -510,7 +534,11 @@ int main(int argc, char *argv[])
+                     exitCode = EXIT_FAILURE;
+                     break;
+                 } else {
++                    // Catavan: no notifications on Windows. The KNotifications of MSYS2 has no backend there (no D-Bus, no SnoreToast),
++                    // and KNotificationManager::notify() then calls a null plugin: every event with an action crashed (render, save).
++#ifndef Q_OS_WIN
+                     KNotification::event(QStringLiteral("RenderStarted"), i18n("Rendering %1 started", job.outputPath), QPixmap());
++#endif
+                 }
+             }
+         }
 diff --git a/kdenlive-26.08.2/src/mainwindow.cpp b/kdenlive-26.08.2/src/mainwindow.cpp
-index 343a5b8..5e8fd86 100644
+index 343a5b8..f578678 100644
 --- a/kdenlive-26.08.2/src/mainwindow.cpp
 +++ b/kdenlive-26.08.2/src/mainwindow.cpp
 @@ -54,17 +54,23 @@ SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
@@ -40221,7 +40312,18 @@ index 343a5b8..5e8fd86 100644
      addAction(QStringLiteral("delete_sequence_marker"), i18n("Delete Timeline Marker"), this, SLOT(slotDeleteGuide()),
                QIcon::fromTheme(QStringLiteral("bookmark-remove")));
      addAction(QStringLiteral("delete_all_sequence_markers"), i18n("Delete All Timeline Markers"), this, SLOT(slotDeleteAllSequenceMarkers()),
-@@ -2837,7 +3119,7 @@ void MainWindow::slotEditKeys()
+@@ -2227,7 +2509,10 @@ void MainWindow::setupActions()
+     KStandardAction::quit(this, &MainWindow::close, actionCollection());
+     KStandardAction::keyBindings(this, &MainWindow::slotEditKeys, actionCollection());
+     KStandardAction::preferences(this, &MainWindow::slotPreferences, actionCollection());
++    // Catavan: no notifications on Windows (see ProjectManager::saveFileAs), so nothing to configure there
++#ifndef Q_OS_WIN
+     KStandardAction::configureNotifications(this, &MainWindow::configureNotifications, actionCollection());
++#endif
+     KStandardAction::fullScreen(this, &MainWindow::slotFullScreen, this, actionCollection());
+ 
+     // cppcheck-suppress legacyUninitvar
+@@ -2837,7 +3122,7 @@ void MainWindow::slotEditKeys()
      KShortcutsDialog *dialog = new KShortcutsDialog(KShortcutsEditor::AllActions, KShortcutsEditor::LetterShortcutsAllowed, this);
  
      KNSWidgets::Action *downloadKeybordSchemes =
@@ -40230,7 +40332,7 @@ index 343a5b8..5e8fd86 100644
      connect(downloadKeybordSchemes, &KNSWidgets::Action::dialogFinished, this, [&, dialog](const QList<KNSCore::Entry> &changedEntries) {
          if (changedEntries.count() > 0) {
              for (auto &entry : changedEntries) {
-@@ -2954,7 +3236,7 @@ void MainWindow::slotRestart(bool clean)
+@@ -2954,7 +3239,7 @@ void MainWindow::slotRestart(bool clean)
  {
      if (clean) {
          if (KMessageBox::warningContinueCancel(this,
@@ -40239,7 +40341,7 @@ index 343a5b8..5e8fd86 100644
                                                 i18nc("@title:window", "Reset Configuration")) != KMessageBox::Continue) {
              return;
          }
-@@ -2989,6 +3271,20 @@ void MainWindow::updateConfiguration()
+@@ -2989,6 +3274,20 @@ void MainWindow::updateConfiguration()
      m_buttonVideoThumbs->setChecked(KdenliveSettings::videothumbnails());
      m_buttonShowMarkers->setChecked(KdenliveSettings::showmarkers());
  
@@ -40260,7 +40362,7 @@ index 343a5b8..5e8fd86 100644
      // Update list of transcoding profiles
      buildDynamicActions();
      loadClipActions();
-@@ -3417,6 +3713,11 @@ void MainWindow::slotReplaceTimelineClip()
+@@ -3417,6 +3716,11 @@ void MainWindow::slotReplaceTimelineClip()
      getCurrentTimeline()->controller()->replaceClip();
  }
  
@@ -40272,7 +40374,7 @@ index 343a5b8..5e8fd86 100644
  void MainWindow::slotCutTimelineAllClips()
  {
      getCurrentTimeline()->controller()->cutAllClipsUnderCursor();
-@@ -4950,6 +5251,14 @@ void MainWindow::slotRemapItemTime()
+@@ -4950,6 +5254,14 @@ void MainWindow::slotRemapItemTime()
      }
  }
  
@@ -40287,7 +40389,7 @@ index 343a5b8..5e8fd86 100644
  void MainWindow::slotEditItemSpeed()
  {
      TimelineWidget *current = getCurrentTimeline();
-@@ -5286,8 +5595,37 @@ void MainWindow::slotCopyDebugInfo()
+@@ -5286,8 +5598,37 @@ void MainWindow::slotCopyDebugInfo()
      clipboard->setText(debuginfo);
  }
  
@@ -40325,7 +40427,7 @@ index 343a5b8..5e8fd86 100644
      switch (event->type()) {
      case QEvent::ShortcutOverride:
          if (static_cast<QKeyEvent *>(event)->key() == Qt::Key_Escape) {
-@@ -5548,8 +5886,8 @@ void MainWindow::checkMaxCacheSize()
+@@ -5548,8 +5889,8 @@ void MainWindow::checkMaxCacheSize()
          return;
      }
      if (KdenliveSettings::checkForUpdate()) {
@@ -40336,7 +40438,7 @@ index 343a5b8..5e8fd86 100644
          if (kdenliveVersion.size() > 2) {
              bool ok;
              int kdenliveYear = kdenliveVersion.at(0).toInt(&ok);
-@@ -5713,6 +6051,18 @@ void MainWindow::connectTimeline()
+@@ -5713,6 +6054,18 @@ void MainWindow::connectTimeline()
      connect(getCurrentTimeline()->controller(), &TimelineController::durationChanged, pCore->projectManager(), &ProjectManager::adjustProjectDuration);
      connect(pCore.get(), &Core::processDragEnd, getCurrentTimeline(), &TimelineWidget::endDrag);
      pCore->monitorManager()->activateMonitor(Kdenlive::ProjectMonitor);
@@ -41081,10 +41183,34 @@ index 5e42176..2e0df28 100644
              item->setIcon(0, QIcon::fromTheme(QStringLiteral("dialog-close")));
          }
 diff --git a/kdenlive-26.08.2/src/project/projectmanager.cpp b/kdenlive-26.08.2/src/project/projectmanager.cpp
-index 67da12d..8e26c66 100644
+index 67da12d..4217112 100644
 --- a/kdenlive-26.08.2/src/project/projectmanager.cpp
 +++ b/kdenlive-26.08.2/src/project/projectmanager.cpp
-@@ -2054,8 +2054,9 @@ void ProjectManager::initSequenceProperties(const QUuid &uuid, std::pair<int, in
+@@ -546,7 +546,11 @@ bool ProjectManager::saveFileAs(const QString &outputFileName, bool saveOverExis
+     }
+     m_project->updateWorkFilesAfterSave();
+     if (!m_project->saveSceneList(outputFileName, scene, saveOverExistingFile)) {
++        // Catavan: no notifications on Windows. The KNotifications of MSYS2 has no backend there (no D-Bus, no SnoreToast),
++        // and KNotificationManager::notify() then calls a null plugin: every event with an action crashed (render, save).
++#ifndef Q_OS_WIN
+         KNotification::event(QStringLiteral("ErrorMessage"), i18n("Saving project file <br><b>%1</B> failed", outputFileName), QPixmap());
++#endif
+         return false;
+     }
+     QUrl url = QUrl::fromLocalFile(outputFileName);
+@@ -580,7 +584,11 @@ bool ProjectManager::saveFileAs(const QString &outputFileName, bool saveOverExis
+         pCore->window()->setWindowTitle(m_project->description());
+         m_project->setModified(false);
+     }
++    // Catavan: no notifications on Windows. The KNotifications of MSYS2 has no backend there (no D-Bus, no SnoreToast),
++    // and KNotificationManager::notify() then calls a null plugin: every event with an action crashed (render, save).
++#ifndef Q_OS_WIN
+     KNotification::event(QStringLiteral("SaveSuccess"), i18n("Saving successful"), QPixmap());
++#endif
+ 
+     m_recentFilesAction->addUrl(url);
+     // remember folder for next project opening
+@@ -2054,8 +2062,9 @@ void ProjectManager::initSequenceProperties(const QUuid &uuid, std::pair<int, in
      m_project->setSequenceProperty(uuid, QStringLiteral("documentuuid"), m_project->uuid().toString());
      m_project->setSequenceProperty(uuid, QStringLiteral("zoom"), 8);
      m_project->setSequenceProperty(uuid, QStringLiteral("verticalzoom"), 1);
@@ -41095,7 +41221,7 @@ index 67da12d..8e26c66 100644
      m_project->setSequenceProperty(uuid, QStringLiteral("tracks"), tracks.first + tracks.second);
      m_project->setSequenceProperty(uuid, QStringLiteral("hasAudio"), tracks.first > 0 ? 1 : 0);
      m_project->setSequenceProperty(uuid, QStringLiteral("hasVideo"), tracks.second > 0 ? 1 : 0);
-@@ -2566,7 +2567,7 @@ void ProjectManager::updateSequenceOffset(const QUuid &uuid)
+@@ -2566,7 +2575,7 @@ void ProjectManager::updateSequenceOffset(const QUuid &uuid)
  
  void ProjectManager::clearLockFile()
  {
@@ -45569,6 +45695,24 @@ index 0000000..f4fdb1d
 +    /** @brief A red zone of a cut was clicked: they are seen, the retake review opens. */
 +    void reviewCuts();
 +};
+diff --git a/kdenlive-26.08.2/src/statusbarmessagelabel.cpp b/kdenlive-26.08.2/src/statusbarmessagelabel.cpp
+index 20d9108..77875cb 100644
+--- a/kdenlive-26.08.2/src/statusbarmessagelabel.cpp
++++ b/kdenlive-26.08.2/src/statusbarmessagelabel.cpp
+@@ -159,9 +159,13 @@ void StatusBarMessageLabel::setMessage(const QString &text, MessageType type, in
+     if (type == OperationCompletedMessage) {
+         m_progress->setVisible(false);
+     }
++    // Catavan: no notifications on Windows. The KNotifications of MSYS2 has no backend there (no D-Bus, no SnoreToast),
++    // and KNotificationManager::notify() then calls a null plugin: every event with an action crashed (render, save).
++#ifndef Q_OS_WIN
+     if (item.type == MltError) {
+         KNotification::event(QStringLiteral("ErrorMessage"), item.text);
+     }
++#endif
+ 
+     m_queueSemaphore.acquire();
+     if (!m_messageQueue.contains(item)) {
 diff --git a/kdenlive-26.08.2/src/timeline2/CMakeLists.txt b/kdenlive-26.08.2/src/timeline2/CMakeLists.txt
 index f765046..e0ae6c1 100644
 --- a/kdenlive-26.08.2/src/timeline2/CMakeLists.txt
