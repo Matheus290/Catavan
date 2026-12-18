@@ -3,8 +3,7 @@
 **An open source video editor based on [Kdenlive](https://kdenlive.org), with an editing workflow inspired by VEGAS Pro.**
 
 > **Version 0.4.0**. Tested, but not in depth: unexpected bugs may show up, and the ones reported will be fixed in an
-> upcoming update. As with any new editor, keep backups of your projects. The Windows packages of 0.4.0 are coming
-> soon (Linux only for now).
+> upcoming update. As with any new editor, keep backups of your projects.
 
 ## Why
 

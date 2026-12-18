@@ -9117,7 +9117,7 @@ index d23c5c5..70076ea 100644
 +install(FILES kdenlive.1 DESTINATION ${KDE_INSTALL_MANDIR}/man1 RENAME catavan.1)
 +install(FILES kdenlive_render.1 DESTINATION ${KDE_INSTALL_MANDIR}/man1 RENAME catavan_render.1)
 diff --git a/kdenlive-26.08.2/data/org.kde.kdenlive.appdata.xml b/kdenlive-26.08.2/data/org.kde.kdenlive.appdata.xml
-index c3a23d9..5115657 100644
+index c3a23d9..4588c2e 100644
 --- a/kdenlive-26.08.2/data/org.kde.kdenlive.appdata.xml
 +++ b/kdenlive-26.08.2/data/org.kde.kdenlive.appdata.xml
 @@ -1,1121 +1,63 @@
@@ -9795,8 +9795,8 @@ index c3a23d9..5115657 100644
 +          and editing with an AI agent (Claude Code, Codex), whose suggestions show as zones on the tracks.</p>
 +        <p>Volume curves on audio tracks, as in VEGAS. Speed ramp between two speeds, keeping the content of the clip.
 +          The In/Out zone as a blue area over the tracks, and flat groups. Faster timeline on large projects: dropping
-+          a dragged clip, long drags, Auto Ripple on projects with many cuts and zooming. Windows packages will follow
-+          soon. This version was tested, but not in depth: please report any bug you find.</p>
++          a dragged clip, long drags, Auto Ripple on projects with many cuts and zooming. This version
++          was tested, but not in depth: please report any bug you find.</p>
        </description>
      </release>
 -    <release version="26.04.3" date="2026-07-02"/>
